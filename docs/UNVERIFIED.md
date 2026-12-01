@@ -12,6 +12,22 @@ comandos y capturas son reproducibles.
   persistencia se han probado en Chromium headless.
 - Pruebas en pantalla Retina/HiDPI, baja RAM móvil y GPU dedicada: no verificadas.
 
+## Mando PS4 y preferencias
+
+- Se ha verificado Gamepad API con un controlador sintético estándar `mapping=standard`
+  en navegadores reales: inicio por Cross, walk/orbit, Options → Ajustes, R3 →
+  luz y persistencia post-recarga. No se ha enchufado un DualShock físico en esta
+  sesión, así que no se certifica compatibilidad de cada adaptador/cable BT.
+- Los botones del mando se mapean a los mismos métodos jugables que el teclado.
+  No existe compatibilidad genérica probada para mandos no estándar.
+- `Low` baja pixel ratio a 0,85 y desactiva bloom/SSAO. Aliviar coste está medido
+  en SwiftShader, pero no garantiza 60 FPS en el hardware de usuario; hay que
+  medirlo con F3 en ese dispositivo.
+- El encendido físico de techo y el rocker se han capturado en la escena; la luz
+  se puede alternar también con `L`, `R3` o monitor. Persistencia del toggle de
+  inversión de Y persiste por el mismo guardado versionado que las demás
+  preferencias.
+
 ## Interacción física de usuario
 
 - La ergonomía de apuntar y mantener cada uno de los tornillos del montaje no se

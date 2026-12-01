@@ -66,12 +66,50 @@ El objetivo es completar la orden **A-114** para Estudio Braulio Vidal:
 | `R` | Rotar la pieza en mano |
 | RMB | Salir del modo mesa, monitor o portapapeles |
 | Rueda | Zoom de mesa |
+| `L` | Encender/apagar la luz de techo del taller (también interruptor físico) |
 | `F3` | Métricas: frame time p50/p95/p99/máx, draw calls, triángulos |
 | `M` | Silenciar audio procedural |
 | `Esc` | Liberar el cursor del sistema operativo |
 
 El HUD en juego se limita al punto de mira y un prompt de una línea. Pedidos,
 tienda, BIOS, benchmark, dinero y reputación viven dentro del mundo.
+
+
+### Mando PS4
+
+Soporta `Wireless Controller` / DualShock / DualSense con `mapping=standard`.
+No requiere ninguna librería ni servicio externo: Web Gamepad API.
+
+| Mando PS4 | Acción |
+| --- | --- |
+| Stick izquierdo | Moverse |
+| Stick derecho | Mirar u orbitar / mover cursor del monitor |
+| Cross (X) | Iniciar partida / usar objeto / pulsar en el monitor |
+| Square (cuadrado) | Mantener para atornillar / aplicar pasta / colocar |
+| Triangle (triángulo o flechas) | Girar la pieza / cambiar pestaña del monitor |
+| Circle (círculo) | Volver o salir del foco |
+| L2 / R2 | Zoom de la mesa con gatillo analógico |
+| R3 | Encender/apagar la luz general del taller |
+| Options | Abrir los ajustes en el monitor |
+| Share | Panel F3 de métricas |
+
+Cuando hay un mando conectado, los prompts cambian de [LMB]/[E] a los botones PS4.
+
+### Ajustes de imagen y control
+
+Los ajustes son una pantalla más del **monitor físico**, no una interfaz web
+superpuesta. Pestaña **AJUSTES**:
+
+- Calidad `AUTO / LOW / MEDIUM / HIGH`. `LOW` baja el pixel ratio a 0,85 y
+  desactiva bloom y SSAO; es el modo dirigido para hardware lento.
+- Contraste de exposición ACES (taller y luces).
+- Brillo independiente del monitor.
+- Sensibilidad (0,35–2,0) e inversión de Y para ratón y mando.
+- Encendido de los dos tubos del techo. Igual que el interruptor de pared o `R3`.
+
+Las preferencias se persisten dentro del guardado `saveVersion: 1`. Existen
+defaults compatibles para partidas anteriores. No prometen 60 FPS en cualquier
+dispositivo: usa `F3` o `docs/PERFORMANCE.md` para medir tu GPU concreta.
 
 ### Nota móvil
 

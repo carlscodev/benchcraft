@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PostLine } from '../hardware/Diagnostics';
 
-export type MonitorPage = 'order' | 'shop' | 'bios' | 'fault' | 'os' | 'stress';
+export type MonitorPage = 'order' | 'shop' | 'bios' | 'fault' | 'os' | 'stress' | 'settings';
 
 export interface ChecklistItem {
   readonly label: string;
@@ -50,6 +50,14 @@ export interface MonitorState {
   shopPages: number;
   clock: string;
   lastMessage: string;
+  qualityPreset: 'auto' | 'low' | 'medium' | 'high';
+  contrast: number;
+  screenBrightness: number;
+  sensitivity: number;
+  invertY: boolean;
+  roomLight: boolean;
+  controllerConnected: boolean;
+  controllerId: string;
 }
 
 interface Hotspot {
@@ -306,7 +314,8 @@ export class MonitorOS {
     else if (state.page === 'shop') this.drawShop(state);
     else if (state.page === 'bios' || state.page === 'fault') this.drawPost(state, fault);
     else if (state.page === 'os') this.drawOs(state);
-    else this.drawStress(state);
+    else if (state.page === 'stress') this.drawStress(state);
+    else this.drawSettings(state);
 
     this.drawFooter(state);
     this.overlay();
@@ -318,6 +327,7 @@ export class MonitorOS {
       ['PEDIDO', 'page:order', 'order'],
       ['TIENDA', 'page:shop', 'shop'],
       ['SISTEMA', 'page:system', 'os'],
+      ['AJUSTES', 'page:settings', 'settings'],
     ];
     let x = 40;
     for (const [label, action, page] of pages) {
@@ -528,6 +538,40 @@ export class MonitorOS {
     this.drawSparkline(64, 330, 896, 164, state.thermalSample, tempColor);
     this.text('NO TOQUES NADA. EL ESTRÉS MIDE ESTABILIDAD TÉRMICA.', 40, 560, 12, AMBER_DIM);
     this.text(state.lastMessage, 40, 584, 12, AMBER_DIM);
+  }
+
+
+  private drawSettings(state: MonitorState): void {
+    this.text('AJUSTES DE TALLER', 40, 110, 28, AMBER, 500, 'left', LABEL, false);
+    this.text('Cambios inmediatos sobre hardware real. Se guardan contigo.', 40, 136, 13, AMBER_DIM);
+    this.line(40, 154, W - 40, 154);
+    this.panel(40, 172, 604, 158, 'GRÁFICA');
+    this.text('CALIDAD', 64, 208, 13, AMBER_DIM);
+    this.button('settings:quality', 272, 188, 228, 44, `CALIDAD: ${state.qualityPreset.toUpperCase()}`);
+    this.text('LOW: 0,85 DPR · SIN BLOOM · SIN SSAO', 64, 256, 12, AMBER_DIM);
+    this.button('settings:contrast-minus', 272, 238, 46, 34, '−');
+    this.button('settings:contrast-plus', 326, 238, 46, 34, '+');
+    this.text(`CONTRASTE ${state.contrast.toFixed(2)}`, 64, 306, 14, GREEN, 500);
+    this.text('BRILLO PANTALLA:', 518, 216, 10, AMBER_DIM);
+    this.button('settings:screen-minus', 518, 244, 60, 34, '− PANTALLA');
+    this.button('settings:screen-plus', 584, 244, 60, 34, '+');
+    this.panel(40, 354, 604, 146, 'EXPOSICIÓN Y CONTROL');
+    this.text(`PANTALLA: ${(state.screenBrightness * 100).toFixed(0)} %`, 64, 390, 15, GREEN);
+    this.text(`SENSIBILIDAD: ${state.sensitivity.toFixed(1)}×`, 64, 420, 14, AMBER);
+    this.button('settings:sensitivity-minus', 264, 398, 42, 32, '−');
+    this.button('settings:sensitivity-plus', 312, 398, 42, 32, '+');
+    this.button('settings:invert', 368, 398, 244, 32, state.invertY ? 'INVERTIR Y: SÍ' : 'INVERTIR Y: NO');
+    this.button('settings:room', 40, 468, 310, 44, state.roomLight ? 'LUZ DEL TALLER: SÍ' : 'LUZ DEL TALLER: NO', true, state.roomLight ? 'good' : 'normal');
+    this.text(
+      state.controllerConnected ? 'MANDO: PS4 / STANDARD · LISTO' : 'MANDO: SIN CONEXIÓN',
+      372,
+      490,
+      14,
+      state.controllerConnected ? GREEN : AMBER_DIM,
+      500,
+    );
+    this.text('CONTROL PS4: X USAR · CUADRADO ATORNILLAR · TRIÁNGULO ROTAR', 40, 532, 12, AMBER_DIM);
+    this.text('CÍRCULO VOLVER · R3 LUZ DEL TALLER · OPTIONS AJUSTES', 40, 554, 12, AMBER_DIM);
   }
 
   private drawSparkline(

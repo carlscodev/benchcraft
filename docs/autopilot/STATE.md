@@ -3,11 +3,11 @@
 - Objective: entregar y verificar el corte vertical de Fase 1 de BENCHCRAFT:
   taller 3D FPS, montaje táctil del PC completo, monitor diegético POST/benchmark,
   térmica, guardado IndexedDB, capturas reproducibles y preview público móvil.
-- Status: done
-- Current task: T8 cerrada; Fase 1 comiteada en `phase-1`.
-- Next action: `/resume` para QA adicional en dispositivos reales. El preview de
-  esta sesión sigue activo: https://skating-oriental-tea-kansas.trycloudflare.com/.
-- Main commit: `8cc0a81` (feat fase 1).
+- Status: running
+- Current task: T9 — cierre del request de PS4 y ajustes.
+- Next action: `git add -A && git commit -m "feat(controles): mapeo PS4, ajustes y luz del taller"`.
+- Main commit fase 1 anterior: `8cc0a81`. Preview:
+  https://skating-oriental-tea-kansas.trycloudflare.com/.
 - Last verification:
   - `npm run lint` → salida limpia, 0 problemas.
   - `npm run typecheck` → `tsc --noEmit`, 0 errores.
@@ -69,3 +69,28 @@
 El preview táctil permite orbitar y pellizcar en la mesa, pero el montaje
 completo es de escritorio (PointerLock, WASD y teclas). Esto queda documentado,
 no se promete jugabilidad móvil sin teclado/ratón.
+
+
+## Extensión de la solicitud actual (PS4 + ajustes)
+
+- [x] Control PS4 W3C con stick izquierdo/derecho, gatillos analógicos y botones
+      edge-triggered (Cross, Square, Triangle, Circle, R3, Options y Share).
+- [x] Cross inicia la partida incluso sin ratón; los prompts cambian de [E]/[LMB]
+      a los botones de mando al detectarlo.
+- [x] Options abre `AJUSTES` en el monitor diegético (sin menú DOM).
+- [x] Calidad `low` da 0,85 pixel ratio y desactiva bloom/SSAO; low/medium/high/UI
+      y gobernador automático siguen disponibles.
+- [x] Contraste global 0,88 por defecto + brillo de pantalla 0,82, menos agresivos
+      que el arranque previo. Sensibilidad e inversión de Y incluidas.
+- [x] Light bajo el mundo: dos tubos emisivos y sources sin sombra, interruptor
+      físico en pared, `L`, `R3` y OS —todos actualizan el mismo estado.
+- [x] Preferencias persistidas dentro de `saveVersion=1`, compatibles con partidas
+      anteriores, escritas inmediatamente para no perder cambios al recargar.
+- [x] `tests/unit/settings.test.ts` → 7 passed. `tests/e2e/controller.spec.ts`
+      → 2 passed. Flujo base → 3 passed. Suite completa → 5 passed.
+- [x] Última verificación 21:30: 43 unit + 5 e2e + build, todos exit 0.
+- [x] Preview público actualizado `/assets/index-B36kWrVv.js`: PAGE=settings,
+      quality=low, roomLight=true, mando dualshock conectado, console-errors=[].
+
+## Criterio de cierre extension
+[ ] Commit de T9 en phase-1 + registro del hash y STATE=done. Sin Fase 2.

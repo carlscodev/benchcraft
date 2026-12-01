@@ -92,3 +92,36 @@ Se lanzó el definitivo con `nohup` para mantenerlo tras el turno: URL final
 `https://skating-oriental-tea-kansas.trycloudflare.com/`. Repetida la prueba
 móvil pública completa: HTTP 200, `ready=true`, `started=true`, `mode=bench`,
 Rapier 6 cuerpos. PID del shell túnel: 397923. URL temporal sin host garantizado.
+
+## T9 — continuidad solicitada: PS4, ajustes y luz
+El usuario pidió compatibilidad con mando PS4, configuración de gráficos para
+rendimiento, menos glow de monitor y encender la luz del laboratorio.
+
+Se aplicó `Settings.ts` con defaults + sanitize dentro del save existente, no
+nueva versión caótica. `Gamepad.ts` añade input W3C de jugador con deadzone 0,16,
+circular, positivos ambos sticks, L2 `0-1` triggers y botones por flanco propio.
+Los prompts de respuesta muestran [X]/[□]/[Δ]/[○] si hay controlador conectado.
+Options abre settings como más del mundo diegético y Share alterna perf F3.
+R3 controla el mismo `roomLight` que interruptor físico del muro+techo o `L`.
+
+`roomLight` crea dos tubos físicos completos y dos `PointLight` sin sombra:
+no confunde main lamp de trabajo con iluminación general. `LOW` calibre pixel
+ratio 0,85 y desactiva bloom/SSAO; no pusher promesas de 60fps, medidas escritas.
+Exposición bajada a 0,88 y screen brightness bajada a 0,82 para partir contenido
+más cómodo. Options incluye transform de sensitivity y flip Y. Preferencias se
+persisten inmediatamente para evitar background save recién recargada { etape.
+
+Fallos observados en las pruebas y solución:
+- Timeouts de rendimiento software oscilaban según executes font term eval random
+  video decode. Se sustituyeron waits absolutas por `waitForFunction` en botones,
+  yaw, roomLight y lectura directa de IndexedDB, no timestamps dormidos.
+- Un registro v1 existente sin ajustes usaba defaults; `migrateSave` ya incluye
+  sanitize. Test directo `AFTER RELOAD` validó que prop eej = persisted point.
+- `settings:invert` ahora recurre a la misma escritura inmediata de demás cambios.
+
+Validación actual:
+- 7 tests settings + 36 base unit = 43 passed.
+- 2 pruebas PS4 control + 3 original flow = 5 Playwright passed.
+- Reactor público version B36kWrVv: gamepad `connected=true`, options `settings`,
+  quality=low, roomLight=true, brillo 0,74, no console-errors. URL túnel:
+  https://skating-oriental-tea-kansas.trycloudflare.com/.

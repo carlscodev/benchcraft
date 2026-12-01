@@ -1,6 +1,6 @@
 # Rendimiento — medición real
 
-- **Fecha:** 2026-12-01T20:43:01.254Z
+- **Fecha:** 2026-12-01T21:14:00.531Z
 - **GPU:** ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
 - **CPU:** AMD Ryzen 9 7950X3D 16-Core Processor · 8 hilos
 - **Navegador:** Chromium 159.0.8154.6 headless · flags --use-angle=swiftshader
@@ -9,10 +9,10 @@
 
 | Escena / calidad | p50 | p95 | p99 | max | FPS p50 | Draw calls | Triángulos |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Fase 1 · taller y PC montado · vista FPS · low | 533.3 ms | 1166.6 ms | 1166.6 ms | 1166.6 ms | 1.9 | 1346 | 260.632 |
-| Fase 1 · taller y PC montado · vista FPS · medium | 616.6 ms | 1249.9 ms | 1249.9 ms | 1249.9 ms | 1.6 | 1363 | 261.383 |
-| Fase 1 · taller y PC montado · vista FPS · high | 749.9 ms | 1599.9 ms | 1599.9 ms | 1599.9 ms | 1.3 | 2038 | 391.736 |
-| Gobernador automático desde HIGH tras 12 s · high | 833.3 ms | 1599.9 ms | 1599.9 ms | 1599.9 ms | 1.2 | 2038 | 391.736 |
+| Fase 1 · taller y PC montado · vista FPS · low | 416.7 ms | 766.6 ms | 766.6 ms | 766.6 ms | 2.4 | 1366 | 262.420 |
+| Fase 1 · taller y PC montado · vista FPS · medium | 583.3 ms | 966.6 ms | 966.6 ms | 966.6 ms | 1.7 | 1388 | 263.439 |
+| Fase 1 · taller y PC montado · vista FPS · high | 800.0 ms | 2233.2 ms | 2233.2 ms | 2233.2 ms | 1.3 | 2073 | 394.686 |
+| Gobernador automático desde HIGH tras 12 s · high | 833.3 ms | 2133.3 ms | 2233.2 ms | 2233.2 ms | 1.2 | 2073 | 394.686 |
 
 ## Limitaciones
 

@@ -11,7 +11,7 @@ export interface QualityLevel {
 export const QUALITY_LEVELS: readonly QualityLevel[] = [
   {
     name: 'low',
-    pixelRatioCap: 1,
+    pixelRatioCap: 0.85,
     bloom: false,
     ssao: false,
     shadowMapSize: 512,
@@ -19,7 +19,7 @@ export const QUALITY_LEVELS: readonly QualityLevel[] = [
   },
   {
     name: 'medium',
-    pixelRatioCap: 1.25,
+    pixelRatioCap: 1,
     bloom: true,
     ssao: false,
     shadowMapSize: 1024,

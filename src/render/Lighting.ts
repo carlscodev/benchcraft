@@ -12,6 +12,16 @@ export class Lighting {
   private readonly dustPositions: Float32Array;
   private dustTime = 0;
   private readonly dustSpeed: Float32Array;
+  private readonly overheadTubes: THREE.Mesh[] = [];
+  private readonly overheadSources: THREE.PointLight[] = [];
+  private readonly overheadMaterial = new THREE.MeshStandardMaterial({
+    color: 0x8e969f,
+    emissive: 0xcfe0ff,
+    emissiveIntensity: 0,
+    roughness: 0.32,
+    metalness: 0.18,
+  });
+  private roomLightEnabled = false;
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     RectAreaLightUniformsLib.init();
@@ -82,7 +92,47 @@ export class Lighting {
     this.dust.frustumCulled = false;
     this.root.add(this.dust);
 
+    this.buildRoomLight();
     scene.add(this.root);
+  }
+
+
+  /** Dos tubos fluorescentes físicos + dos point lights sin sombras. */
+  private buildRoomLight(): void {
+    for (const position of [new THREE.Vector3(-0.85, 2.82, -1.55), new THREE.Vector3(1.25, 2.82, -1.55)]) {
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.06, 0.18), new THREE.MeshStandardMaterial({
+        color: 0x4b5256,
+        roughness: 0.63,
+        metalness: 0.42,
+      }));
+      housing.position.copy(position);
+      housing.castShadow = false;
+      this.root.add(housing);
+      for (const zOffset of [-0.045, 0.045]) {
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.86, 16), this.overheadMaterial);
+        tube.rotation.z = Math.PI / 2;
+        tube.position.copy(position).add(new THREE.Vector3(0, -0.053, zOffset));
+        tube.layers.enable(1);
+        this.overheadTubes.push(tube);
+        this.root.add(tube);
+      }
+      const source = new THREE.PointLight(0xcfe0ff, 0, 5.2, 1.75);
+      source.position.copy(position).add(new THREE.Vector3(0, -0.06, 0));
+      source.castShadow = false;
+      this.overheadSources.push(source);
+      this.root.add(source);
+    }
+  }
+
+  setRoomLight(enabled: boolean): void {
+    if (this.roomLightEnabled === enabled) return;
+    this.roomLightEnabled = enabled;
+    this.overheadMaterial.emissiveIntensity = enabled ? 2.3 : 0;
+    for (const source of this.overheadSources) source.intensity = enabled ? 8.2 : 0;
+  }
+
+  get roomLightOn(): boolean {
+    return this.roomLightEnabled;
   }
 
   private buildEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {

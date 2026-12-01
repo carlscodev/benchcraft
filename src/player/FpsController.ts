@@ -21,6 +21,8 @@ export class FpsController {
   private readonly keys = new Set<string>();
   private readonly camera: THREE.PerspectiveCamera;
   private bobTime = 0;
+  private padStrafe = 0;
+  private padForward = 0;
   private readonly reducedMotion: boolean;
   private readonly tmpForward = new THREE.Vector3();
   private readonly tmpRight = new THREE.Vector3();
@@ -30,6 +32,11 @@ export class FpsController {
     this.camera = camera;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.apply();
+  }
+
+  setGamepadAxes(strafe: number, forward: number): void {
+    this.padStrafe = strafe;
+    this.padForward = forward;
   }
 
   handleKey(code: string, down: boolean): boolean {
@@ -49,8 +56,8 @@ export class FpsController {
 
   update(dt: number): void {
     if (!this.enabled) return;
-    const forwardInput = (this.keys.has('forward') ? 1 : 0) - (this.keys.has('back') ? 1 : 0);
-    const rightInput = (this.keys.has('right') ? 1 : 0) - (this.keys.has('left') ? 1 : 0);
+    const forwardInput = Math.max(-1, Math.min(1, (this.keys.has('forward') ? 1 : 0) - (this.keys.has('back') ? 1 : 0) + this.padForward));
+    const rightInput = Math.max(-1, Math.min(1, (this.keys.has('right') ? 1 : 0) - (this.keys.has('left') ? 1 : 0) + this.padStrafe));
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     this.tmpForward.set(-sin, 0, -cos);

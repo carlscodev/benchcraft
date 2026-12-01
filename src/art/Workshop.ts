@@ -260,6 +260,8 @@ export class Workshop {
   readonly screenMaterial: THREE.MeshBasicMaterial;
   readonly screenMesh: THREE.Mesh;
   clipboardPaper!: THREE.Mesh;
+  lightSwitchRocker!: THREE.Mesh;
+  private lightSwitchIndicator!: THREE.Mesh;
   readonly clipboardGroup = new THREE.Group();
   readonly physicsProps: PhysicsProp[] = [];
   lampBulb!: THREE.Mesh;
@@ -280,6 +282,7 @@ export class Workshop {
     this.buildShelfAndPegboard();
     this.buildTray();
     this.buildProps();
+    this.buildLightSwitch();
     this.lampBulb = this.buildWindowAndLights();
   }
 
@@ -785,4 +788,41 @@ export class Workshop {
     // Ventilador de suelo apagado (texto de taller).
     return this.lampBulb;
   }
+
+  private buildLightSwitch(): void {
+    const group = new THREE.Group();
+    group.position.set(2.65, 1.26, -2.778);
+    const base = roundedBox(0.12, 0.17, 0.026, this.materials.paper, 0.004, [0, 0, 0]);
+    group.add(base);
+    this.lightSwitchRocker = roundedBox(0.07, 0.09, 0.012, this.materials.blackPlasticGloss, 0.004, [0, 0, 0.018]);
+    this.lightSwitchRocker.rotation.x = 0.24;
+    group.add(this.lightSwitchRocker);
+    this.lightSwitchIndicator = box(0.014, 0.022, 0.004, this.materials.ledCyan, [0.035, 0.052, 0.02]);
+    this.lightSwitchIndicator.visible = false;
+    this.lightSwitchIndicator.layers.enable(1);
+    group.add(this.lightSwitchIndicator);
+    const label = labelPlane(
+      0.09,
+      0.032,
+      labelTexture('LUZ', ['TALLER'], {
+        background: '#e7dfcc',
+        ink: '#1b1e22',
+        accent: '#ff6a2b',
+      }),
+    );
+    label.position.set(-0.02, -0.045, 0.015);
+    group.add(label);
+    const hb = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.22, 0.12), new THREE.MeshBasicMaterial({ visible: false }));
+    hb.userData['interaction'] = 'toggle-room-light';
+    hb.userData['hitbox'] = true;
+    hb.position.z = 0.045;
+    group.add(hb);
+    this.root.add(group);
+  }
+
+  setRoomLight(enabled: boolean): void {
+    this.lightSwitchRocker.rotation.x = enabled ? -0.24 : 0.24;
+    this.lightSwitchIndicator.visible = enabled;
+  }
+
 }

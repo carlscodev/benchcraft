@@ -15,6 +15,8 @@ vertical.
 
 | Módulo | Responsabilidad |
 | --- | --- |
+| `player/Gamepad.ts` | Mapeo W3C del DualShock (sticks/triggers/edge buttons), sin driver externo. |
+| `save/Settings.ts` | Defaults + sanitización de quality, contraste, brillo, sensitivity, invertible Y y luz. |
 | `hardware/Catalog.ts` | Valida `parts.json` y expone piezas de consumo/compatibles. IDs estables. |
 | `hardware/BuildState.ts` | `BuildSnapshot`, único estado lógico del grapado. |
 | `hardware/AssemblyGraph.ts` | Socket Case → Motherboard → CPU/RAM/M.2/GPU y PSU/cables; chequea padres/categoría e instala sobre snapshot. |
@@ -102,3 +104,17 @@ compatibility, POST + pitidos, tornillos, térmica y migración. `npm test` cubr
 fallo recuperado del hiato legacy de memoria con assert específico de 32 GB.
 E2E (`tests/e2e`) ejecuta en navegador real con WebGL software: mesa, tienda,
 arranque, benchmark, cobro e IndexedDB persistido en recarga.
+
+## Controles y ajustes
+
+`Gamepad.ts` lee el Gamepad API en cada frame y traduce cross, square, triangle,
+circle, gatillos L2/R2, dpad, Options, Share y R3 sobre **las mismas acciones**
+de `Game` que ratón y teclado. No hay simulación paralela: movers strata/stick,
+look, hold-screw y use comparten los mismos métodos y permisos.
+`Game.applySettings()` aplica quality al `QualityGovernor`, exposición ACES,
+color del material del monitor y la luz general del techo. Como persistencia,
+`GameSettings` viaja dentro del save v1 y se sanea en los límites del guardado.
+Los botones actúan por flanco, de forma que mantener pulsado Cross no repite una
+acción o compra por frame. Los prompts muestran botones PS4 al detectar mando.
+La luz general usa dos tubos emisivos con geometría, dos `PointLight` sin sombras
+y un interruptor físico de pared, además de `R3` y el propio monitor.

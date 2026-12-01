@@ -1,5 +1,6 @@
 import { SAVE_VERSION } from '../config/budgets';
 import { emptyBuildState, type BuildSnapshot } from '../hardware/BuildState';
+import { DEFAULT_SETTINGS, sanitizeSettings, type GameSettings } from './Settings';
 
 export type GamePhase = 'build' | 'ready' | 'delivered';
 
@@ -17,6 +18,7 @@ export interface PersistedSave {
   benchSeconds: number;
   totalScrews: number;
   tutorialStep: number;
+  settings: GameSettings;
 }
 
 export const SAVE_STORE = 'benchcraft';
@@ -85,6 +87,7 @@ export function defaultSave(now = Date.now()): PersistedSave {
     benchSeconds: 0,
     totalScrews: 0,
     tutorialStep: 0,
+    settings: { ...DEFAULT_SETTINGS },
   };
 }
 
@@ -154,6 +157,7 @@ export function migrateSave(raw: unknown, now = Date.now()): PersistedSave | nul
         benchSeconds: Math.max(0, num(source['benchSeconds'], 0)),
         totalScrews: Math.max(0, Math.round(num(source['totalScrews'], 0))),
         tutorialStep: Math.max(0, Math.round(num(source['tutorialStep'], 0))),
+        settings: sanitizeSettings(source['settings']),
       };
     }
 

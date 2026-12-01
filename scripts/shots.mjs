@@ -83,6 +83,16 @@ try {
   await page.waitForTimeout(SHOT_TIMEOUT);
   await snap('benchmark.png');
 
+  await invoke('openSettings');
+  await invoke('setQualityPreset', 'low');
+  await invoke('setContrast', 0.84);
+  await invoke('setScreenBrightness', 0.72);
+  await page.waitForTimeout(SHOT_TIMEOUT);
+  await snap('settings.png');
+  await invoke('toggleRoomLight');
+  await invoke('exitFocus');
+  await page.waitForTimeout(1800);
+  await snap('room-light-on.png');
   await invoke('exitFocus');
   await page.waitForTimeout(1300);
   await snap('workshop.png');

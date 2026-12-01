@@ -10,8 +10,8 @@ y produce valores mucho peores que una GPU real (ver `PERFORMANCE.md`).
 
 | Nivel | Pixel ratio max | Bloom | SSAO | Mapa de sombras | Anisotropy |
 | --- | ---: | :---: | :---: | ---: | ---: |
-| low | 1.00 | off | off | 512 | 2 |
-| medium | 1.25 | on | off | 1024 | 4 |
+| low | 0.85 | off | off | 512 | 2 |
+| medium | 1.00 | on | off | 1024 | 4 |
 | high | 1.50 | on | on | 2048 | 8 |
 
 - Arranque en `medium`.

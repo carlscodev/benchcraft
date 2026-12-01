@@ -26,6 +26,8 @@ import { evaluateBuild, type CompatibilityReport } from '../hardware/Compatibili
 import { getPart, isCooler, isCpu, isGpu, isMotherboard, ORDERS } from '../hardware/Catalog';
 import { Physics } from './Physics';
 import { AssemblyGraph } from '../hardware/AssemblyGraph';
+import { DEFAULT_SETTINGS, type GameSettings } from '../save/Settings';
+import { GamepadReader, PAD_BUTTON } from '../player/Gamepad';
 
 type GameMode = 'boot' | 'walk' | 'bench' | 'monitor' | 'clipboard' | 'returning';
 
@@ -106,6 +108,11 @@ interface DebugApi {
   setQuality(level: 'low' | 'medium' | 'high'): void;
   freezeGovernor(frozen: boolean): void;
   resetMetrics(): void;
+  openSettings(): void;
+  toggleRoomLight(): void;
+  setQualityPreset(preset: 'auto' | 'low' | 'medium' | 'high'): void;
+  setContrast(contrast: number): void;
+  setScreenBrightness(value: number): void;
   state(): unknown;
 }
 
@@ -187,6 +194,8 @@ export class Game {
   private shadowsDirty = true;
   private gameReady = false;
   private touchStart = { x: 0, y: 0, pinch: 0 };
+  private settings: GameSettings = { ...DEFAULT_SETTINGS };
+  private readonly gamepad = new GamepadReader();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -265,7 +274,9 @@ export class Game {
     this.buildView.reset(loaded.build, (key) => this.partAvailable(key));
     const first = this.pendingDeliveries[0];
     if (first) this.buildView.showDelivery(first);
-    this.page = this.delivered ? 'order' : 'order';
+    this.settings = loaded.settings;
+    this.page = 'order';
+    this.applySettings();
     this.refreshChecklists();
   }
 
@@ -315,13 +326,12 @@ export class Game {
         this.buildView.setPanelOpen(true);
         this.refreshInteractionStates();
       },
-      setQuality: (level) => {
-        const index = QUALITY_LEVELS.findIndex((entry) => entry.name === level);
-        if (index < 0) return;
-        this.governor.level = index;
-        this.governor.enabled = false;
-        this.applyQuality(QUALITY_LEVELS[index] ?? this.governor.current);
-      },
+      setQuality: (level) => this.setQualityPreset(level),
+      setQualityPreset: (preset) => this.setQualityPreset(preset),
+      openSettings: () => this.openSettings(),
+      setContrast: (contrast) => this.setContrast(contrast),
+      setScreenBrightness: (value) => this.setScreenBrightness(value),
+      toggleRoomLight: () => this.toggleRoomLight(),
       freezeGovernor: (frozen) => {
         this.governor.enabled = !frozen;
       },
@@ -356,6 +366,10 @@ export class Game {
       mechanicalComplete: this.mechanicalComplete(),
       orderMet: this.orderMet(),
       quality: this.governor.current.name,
+      settings: { ...this.settings },
+      controller: { connected: this.gamepad.connected, id: this.gamepad.controllerId },
+      player: { x: this.fps.position.x, z: this.fps.position.z, yaw: this.fps.yaw, pitch: this.fps.pitch },
+      benchYaw: this.focus.orbitYawRadians,
       gpu: this.gpuRenderer,
       calls: render.calls,
       triangles: render.triangles,
@@ -433,6 +447,7 @@ export class Game {
     this.updateHoverAndPrompt();
     this.updateScrewInput(dt);
     this.updatePasteInput(dt);
+    this.updateGamepad(dt);
     this.diagnostics.update(dt);
     if (this.biosHandoff > 0) {
       this.biosHandoff -= dt;
@@ -569,6 +584,7 @@ export class Game {
       if (this.hover?.id === 'enter-bench') prompt = '[E] TRABAJAR EN LA MESA';
       else if (this.hover?.id === 'use-monitor') prompt = '[E] USAR MONITOR';
       else if (this.hover?.id === 'use-clipboard') prompt = '[E] LEER EL PEDIDO';
+      else if (this.hover?.id === 'toggle-room-light') prompt = this.settings.roomLight ? '[E] APAGAR LUZ DEL TALLER' : '[E] ENCENDER LUZ DEL TALLER';
     } else if (this.mode === 'bench') {
       prompt = this.benchPrompt(this.hover?.id ?? null);
     }
@@ -615,6 +631,7 @@ export class Game {
   }
 
   private setPromptRaw(prompt: string): void {
+    if (this.gamepad.connected) prompt = this.asControllerPrompt(prompt);
     if (prompt === this.lastPrompt) return;
     this.lastPrompt = prompt;
     this.reticle.setHovered(prompt.length > 0);
@@ -628,7 +645,25 @@ export class Game {
   }
 
   private setPrompt(key: string, label: string): void {
+    if (this.gamepad.connected) {
+      const mapped = this.asControllerPrompt(`[${key}] ${label}`);
+      const match = /^\[([^\]]+)\]\s*(.*)$/.exec(mapped);
+      this.reticle.showPrompt(match?.[1] ?? '', match?.[2] ?? mapped);
+      return;
+    }
     this.reticle.showPrompt(key, label);
+  }
+
+  private asControllerPrompt(prompt: string): string {
+    return prompt
+      .replaceAll('[E]', '[X]')
+      .replaceAll('[LMB]', '[□]')
+      .replaceAll('[RMB]', '[○]')
+      .replaceAll('R ROTAR', 'Δ ROTAR')
+      .replaceAll('E DEJAR', 'X DEJAR')
+      .replaceAll('RMB SALIR', '○ VOLVER')
+      .replaceAll('LMB PULSAR', '□ PULSAR')
+      .replaceAll('RATÓN MOVER', 'STICK DERECHO MOVER');
   }
 
   private prereqReason(key: PartKey): string | null {
@@ -645,7 +680,7 @@ export class Game {
   }
 
   private refreshInteractionStates(): void {
-    const walkEnabled = ['enter-bench', 'use-monitor', 'use-clipboard'];
+    const walkEnabled = ['enter-bench', 'use-monitor', 'use-clipboard', 'toggle-room-light'];
     if (this.mode !== 'bench') {
       this.interaction.setAllDisabledExcept(this.mode === 'walk' ? walkEnabled : []);
       return;
@@ -693,6 +728,10 @@ export class Game {
     }
     if (code === 'KeyM') {
       if (down) this.audio.toggleMuted();
+      return;
+    }
+    if (code === 'KeyL' && down) {
+      this.toggleRoomLight();
       return;
     }
     if (code === 'KeyR' && down) {
@@ -808,6 +847,7 @@ export class Game {
       if (id === 'enter-bench') this.enterWorkbench();
       else if (id === 'use-monitor') this.enterMonitor();
       else if (id === 'use-clipboard') this.enterClipboard();
+      else if (id === 'toggle-room-light') this.toggleRoomLight();
       return;
     }
     if (this.mode !== 'bench' || this.focus.transitioning) return;
@@ -1064,8 +1104,21 @@ export class Game {
     if (action === 'page:order') this.page = 'order';
     else if (action === 'page:shop') this.page = 'shop';
     else if (action === 'page:system') this.page = this.osBooted ? 'os' : this.diagnostics.phase === 'off' ? 'order' : 'bios';
+    else if (action === 'page:settings') this.page = 'settings';
     else if (action === 'shop:prev') this.shopPage = Math.max(0, this.shopPage - 1);
     else if (action === 'shop:next') this.shopPage = Math.min(1, this.shopPage + 1);
+    else if (action === 'settings:quality') this.cycleQuality();
+    else if (action === 'settings:contrast-minus') this.setContrast(Math.max(0.65, this.settings.contrast - 0.04));
+    else if (action === 'settings:contrast-plus') this.setContrast(Math.min(1.4, this.settings.contrast + 0.04));
+    else if (action === 'settings:screen-minus') this.setScreenBrightness(Math.max(0.55, this.settings.screenBrightness - 0.05));
+    else if (action === 'settings:screen-plus') this.setScreenBrightness(Math.min(1.4, this.settings.screenBrightness + 0.05));
+    else if (action === 'settings:room') this.toggleRoomLight();
+    else if (action === 'settings:invert') {
+      this.settings.invertY = !this.settings.invertY;
+      this.applySettings();
+      this.persistNow();
+    } else if (action === 'settings:sensitivity-minus') this.setSensitivity(Math.max(0.35, this.settings.sensitivity - 0.1));
+    else if (action === 'settings:sensitivity-plus') this.setSensitivity(Math.min(2, this.settings.sensitivity + 0.1));
     else if (action.startsWith('buy:')) this.buyPart(action.slice(4));
     else if (action === 'bench') this.startBench();
     else if (action === 'deliver') this.deliverOrder();
@@ -1151,6 +1204,124 @@ export class Game {
     ];
   }
 
+
+  private applySettings(): void {
+    this.rendererManager.renderer.toneMappingExposure = this.settings.contrast;
+    this.workshop.screenMaterial.color.setScalar(this.settings.screenBrightness);
+    this.lighting.setRoomLight(this.settings.roomLight);
+    this.workshop.setRoomLight(this.settings.roomLight);
+    const presetIndex = QUALITY_LEVELS.findIndex((entry) => entry.name === this.settings.quality);
+    if (this.settings.quality === 'auto') {
+      this.governor.enabled = true;
+      this.applyQuality(this.governor.current);
+    } else {
+      this.governor.enabled = false;
+      if (presetIndex >= 0) this.governor.level = presetIndex;
+      this.applyQuality(this.governor.current);
+    }
+    this.monitor.invalidate();
+  }
+
+  private setQualityPreset(preset: GameSettings['quality']): void {
+    this.settings.quality = preset;
+    this.applySettings();
+    this.lastMessage = `Calidad ${preset.toUpperCase()}: aplicada de inmediato.`;
+    this.persistNow();
+  }
+
+  private cycleQuality(): void {
+    const order: readonly GameSettings['quality'][] = ['auto', 'low', 'medium', 'high'];
+    const current = order.indexOf(this.settings.quality);
+    this.setQualityPreset(order[(current + 1) % order.length] ?? 'auto');
+  }
+
+  private setContrast(contrast: number): void {
+    this.settings.contrast = Math.min(1.4, Math.max(0.65, Math.round(contrast * 100) / 100));
+    this.applySettings();
+    this.lastMessage = `Contraste ${this.settings.contrast.toFixed(2)}. Los LEDs dejan de verse menos quemados.`;
+    this.persistNow();
+  }
+
+  private setScreenBrightness(value: number): void {
+    this.settings.screenBrightness = Math.min(1.4, Math.max(0.55, Math.round(value * 100) / 100));
+    this.applySettings();
+    this.lastMessage = `Brillo de pantalla ${(this.settings.screenBrightness * 100).toFixed(0)} %.`;
+    this.persistNow();
+  }
+
+  private setSensitivity(value: number): void {
+    this.settings.sensitivity = Math.min(2, Math.max(0.35, Math.round(value * 100) / 100));
+    this.applySettings();
+    this.lastMessage = `Sensibilidad ${this.settings.sensitivity.toFixed(1)}×.`;
+    this.persistNow();
+  }
+
+  private toggleRoomLight(): void {
+    this.settings.roomLight = !this.settings.roomLight;
+    this.applySettings();
+    this.lastMessage = this.settings.roomLight ? 'Luz del taller encendida: los dos tubos del techo están operativos.' : 'Luz de techo apagada: queda sólo la lámpara de mesa.';
+    this.audio.click();
+    this.persistNow();
+    this.monitor.invalidate();
+  }
+
+
+  private updateGamepad(dt: number): void {
+    const frame = this.gamepad.update();
+    if (!frame.connected) return;
+    if (frame.pressed[PAD_BUTTON.CROSS] && !this.started) {
+      this.startGame(false);
+      return;
+    }
+    if (!this.started) return;
+    this.fps.setGamepadAxes(frame.axes.leftX, -frame.axes.leftY);
+
+    const sensitivity = frame.axes.rightX * 760 * dt * this.settings.sensitivity;
+    const vertical = frame.axes.rightY * 760 * dt * (this.settings.invertY ? -1 : 1) * this.settings.sensitivity;
+    if (this.mode === 'walk') this.fps.look(sensitivity, vertical);
+    else if (this.mode === 'bench') {
+      this.focus.look(sensitivity, vertical);
+      this.focus.zoom((frame.axes.l2 - frame.axes.r2) * 135 * dt);
+    } else if (this.mode === 'monitor') {
+      this.monitor.moveCursor(frame.axes.rightX * 760 * dt, frame.axes.rightY * 760 * dt);
+      if (frame.down[PAD_BUTTON.UP]) this.monitor.moveCursor(0, -380 * dt);
+      if (frame.down[PAD_BUTTON.DOWN]) this.monitor.moveCursor(0, 380 * dt);
+    }
+
+    if (frame.pressed[PAD_BUTTON.CROSS]) {
+      if (this.mode === 'monitor') this.onMouseDown(0);
+      else this.useHovered();
+    }
+    if (frame.pressed[PAD_BUTTON.SQUARE]) this.onMouseDown(0);
+    if (!frame.down[PAD_BUTTON.SQUARE] && this.lmbDown) {
+      this.lmbDown = false;
+      this.heldScrew = null;
+      this.pasting = false;
+    }
+    if (frame.pressed[PAD_BUTTON.TRIANGLE] || frame.pressed[PAD_BUTTON.LEFT] || frame.pressed[PAD_BUTTON.RIGHT]) {
+      if (this.mode === 'bench') this.rotateHeld();
+      else if (this.mode === 'monitor') this.cycleMonitorPages(frame.pressed[PAD_BUTTON.RIGHT] ? 1 : -1);
+    }
+    if (frame.pressed[PAD_BUTTON.CIRCLE]) this.exitFocus();
+    if (frame.pressed[PAD_BUTTON.SHARE]) this.perf.toggle();
+    if (frame.pressed[PAD_BUTTON.OPTIONS]) this.openSettings();
+    if (frame.pressed[PAD_BUTTON.R3]) this.toggleRoomLight();
+  }
+
+  private cycleMonitorPages(direction: number): void {
+    const pages: readonly MonitorPage[] = ['order', 'shop', 'os', 'settings'];
+    const index = pages.indexOf(this.page);
+    this.page = pages[(index + direction + pages.length) % pages.length] ?? 'order';
+    this.monitor.invalidate();
+  }
+
+  private openSettings(): void {
+    if (this.mode === 'walk' || this.mode === 'bench') this.enterMonitor();
+    this.monitor.setFocused(true);
+    this.page = 'settings';
+    this.monitor.invalidate();
+  }
+
   private refreshChecklists(): void {
     this.monitor?.invalidate();
   }
@@ -1194,6 +1365,14 @@ export class Game {
       shopPages: Math.max(1, Math.ceil(SHOP_ITEM_IDS.length / 4)),
       clock: this.clockLabel(),
       lastMessage: this.lastMessage,
+      qualityPreset: this.settings.quality,
+      contrast: this.settings.contrast,
+      screenBrightness: this.settings.screenBrightness,
+      sensitivity: this.settings.sensitivity,
+      invertY: this.settings.invertY,
+      roomLight: this.settings.roomLight,
+      controllerConnected: this.gamepad.connected,
+      controllerId: this.gamepad.controllerId,
     };
     this.monitor.update(1 / 60, state);
     this.clipboard.update({
@@ -1330,8 +1509,10 @@ export class Game {
       if (!this.started) return;
       const dx = event.movementX;
       const dy = event.movementY;
-      if (this.mode === 'walk') this.fps.look(dx, dy);
-      else if (this.mode === 'bench') this.focus.look(dx, dy);
+      const lookY = this.settings.invertY ? -dy : dy;
+      const sensitivity = this.settings.sensitivity;
+      if (this.mode === 'walk') this.fps.look(dx * sensitivity, lookY * sensitivity);
+      else if (this.mode === 'bench') this.focus.look(dx * sensitivity, lookY * sensitivity);
       else if (this.mode === 'monitor') this.monitor.moveCursor(dx, dy);
     });
     window.addEventListener('contextmenu', (event) => event.preventDefault());

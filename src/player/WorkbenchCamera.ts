@@ -152,6 +152,10 @@ export class WorkbenchCamera {
     }
   }
 
+  get orbitYawRadians(): number {
+    return this.orbitYaw;
+  }
+
   get isReturning(): boolean {
     return this.returning;
   }
