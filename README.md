@@ -4,7 +4,7 @@ Simulador 3D en primera persona de ensamblaje de PC. Taller nocturno procedural,
 componentes con geometría compuesta, tornillos táctiles, cables flexibles,
 POST/BIOS en un monitor físico, benchmark térmico y pedido entregable.
 
-**Preview de esta sesión:** https://frederick-employment-carries-themselves.trycloudflare.com/
+**Preview de esta sesión:** https://skating-oriental-tea-kansas.trycloudflare.com/
 Túnel Cloudflare temporal. En móvil: arrastra para orbitar y pellizca para zoom; el montaje completo usa ratón + teclado.
 
 **Ámbito de esta versión:** sólo Fase 1. No hay refrigeración líquida, consolas,

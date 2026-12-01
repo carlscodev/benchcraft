@@ -62,7 +62,7 @@ Solicitud del usuario: preview público. Se probó LocalTunnel; HTML servido per
 intersticio 511 según User-Agent. Se instaló el oficial `cloudflared` para evitarlo.
 Vite devolvió 403 `Blocked request. This host is not allowed`, corregido por una
 allowlist de túneles en `vite.config.js` (`trycloudflare.com`, `loca.lt`).
-Resultado probado: `https://frederick-employment-carries-themselves.trycloudflare.com/`
+Resultado probado: `https://skating-oriental-tea-kansas.trycloudflare.com/`
 carga `ready=true`, los assets de producción y WebGL, y queda en `mode=walk`
 al empezar.
 
@@ -80,3 +80,15 @@ Ejecutados en secuencia contra la versión final:
 - `npm run build`: 61 módulos, app 184,66 kB /Three 856,66 kB + physics lazy.
 - `npm run shots`: 4 capturas sociales + perf. Metrics en la tabla de PERFORMANCE,
   detectada GPU SwiftShader. No verificada calidad de GPU real.
+
+## Cierre commit phase-1
+`git commit -m "feat(fase1): taller FPS procedural, montaje tactil, POST y benchmark"`
+→ `8cc0a81`, rama phase-1. La URL pública retestée después de reconstruir con
+viewport móvil resulta `mode=bench`, `started=true`, `ready=true`, `errors=[]`.
+No se ha configurado remote ni abierto PR: repositorio local, sin force-push.
+
+## Túnel desacoplado del timeout
+Se lanzó el definitivo con `nohup` para mantenerlo tras el turno: URL final
+`https://skating-oriental-tea-kansas.trycloudflare.com/`. Repetida la prueba
+móvil pública completa: HTTP 200, `ready=true`, `started=true`, `mode=bench`,
+Rapier 6 cuerpos. PID del shell túnel: 397923. URL temporal sin host garantizado.

@@ -3,10 +3,11 @@
 - Objective: entregar y verificar el corte vertical de Fase 1 de BENCHCRAFT:
   taller 3D FPS, montaje táctil del PC completo, monitor diegético POST/benchmark,
   térmica, guardado IndexedDB, capturas reproducibles y preview público móvil.
-- Status: running (pendiente commit final de `phase-1`)
-- Current task: T8 — evidencia y cierre en rama `phase-1`.
-- Next action: `git add -A && git commit -m "feat(fase1): taller FPS y montaje completo"`.
-  El preview público de esta sesión está probado: `https://frederick-employment-carries-themselves.trycloudflare.com/`.
+- Status: done
+- Current task: T8 cerrada; Fase 1 comiteada en `phase-1`.
+- Next action: `/resume` para QA adicional en dispositivos reales. El preview de
+  esta sesión sigue activo: https://skating-oriental-tea-kansas.trycloudflare.com/.
+- Main commit: `8cc0a81` (feat fase 1).
 - Last verification:
   - `npm run lint` → salida limpia, 0 problemas.
   - `npm run typecheck` → `tsc --noEmit`, 0 errores.
@@ -15,7 +16,8 @@
   - `npm run build` → 61 módulos, Three 856,66 kB, app 184,66 kB,
     chunk lazy de Rapier. Bundle gzip reportado por Vite.
   - Preview público en producción → `ready=true`, `physics=RAPIER 6 cuerpos`,
-    `mode=walk` al empezar. Viewport móvil 390x844 + toque → `mode=bench`.
+    `mode=walk` al empezar. Preview móvil 390×844, DPR 2 + `hasTouch=true`
+    → `mode=bench`, `started=true`, consola `[]`.
 
 ## Acceptance criteria (Fase 1)
 
@@ -50,7 +52,7 @@
 - [x] T5: AssemblyGraph, cables, monitor OS, portapapeles, compra e instalación.
 - [x] T6: POST con pitidos, benchmark térmico, orden cobrable y guardado.
 - [x] T7: optimización, e2e, capturas y preview público productivo.
-- [ ] T8: cerrar `phase-1` y registrar hash commit (única tarea pendiente).
+- [x] T8: cierre de `phase-1`; commit `8cc0a81` + docs/evidence.
 
 ## Evidencia medida
 

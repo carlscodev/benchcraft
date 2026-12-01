@@ -50,7 +50,7 @@ comandos y capturas son reproducibles.
 ## Preview público y disponibilidad
 
 - El preview público probado usa Cloudflare Quick Tunnel: url temporal
-  `https://frederick-employment-carries-themselves.trycloudflare.com/`.
+  `https://skating-oriental-tea-kansas.trycloudflare.com/`.
   No se garantiza URL/estabilidad de latencia ni hosting permanente.
 - En móvil la visualización es dependiente de WebGL 2, pero no hay controles
   táctiles ni promesa de juego interactivo sin teclado y ratón.
