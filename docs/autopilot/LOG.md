@@ -93,35 +93,46 @@ Se lanzó el definitivo con `nohup` para mantenerlo tras el turno: URL final
 móvil pública completa: HTTP 200, `ready=true`, `started=true`, `mode=bench`,
 Rapier 6 cuerpos. PID del shell túnel: 397923. URL temporal sin host garantizado.
 
-## T9 — continuidad solicitada: PS4, ajustes y luz
-El usuario pidió compatibilidad con mando PS4, configuración de gráficos para
-rendimiento, menos glow de monitor y encender la luz del laboratorio.
+## T9 — extensión: PS4, preferencias visuales y luz de taller
+El usuario pidió mando PS4, gráficos configurables para mejorar FPS, un monitor
+menos brillante y una forma de encender el laboratorio.
 
-Se aplicó `Settings.ts` con defaults + sanitize dentro del save existente, no
-nueva versión caótica. `Gamepad.ts` añade input W3C de jugador con deadzone 0,16,
-circular, positivos ambos sticks, L2 `0-1` triggers y botones por flanco propio.
-Los prompts de respuesta muestran [X]/[□]/[Δ]/[○] si hay controlador conectado.
-Options abre settings como más del mundo diegético y Share alterna perf F3.
-R3 controla el mismo `roomLight` que interruptor físico del muro+techo o `L`.
+Implementación:
+- `GameSettings` con defaults y sanitize compatible con el saveVersion 1. No se
+  altera el modelo de montaje ni las reglas de compatibilidad.
+- `GamepadReader` usa Gamepad API estándar, zona muerta 0,16, L2/R2 analógicos y
+  detección por flanco, de modo que mantener un botón no repite la acción.
+- Cross arranca la partida sin ratón. Options abre AJUSTES en el monitor físico.
+  Square mantiene tornillos, triangle gira la pieza, circle vuelve. R3 alterna
+  techo. Share abre la métrica F3. `WorkbenchCamera` usó los mismos métodos.
+- `LOW` fija pixel ratio 0,85 y desactiva bloom/SSAO. `MEDIUM` usa 1,0.
+  Cambiar calidad no equivale a garantizar 60 FPS.
+- El contraste base ahora es 0,88 (no 1,10) y la pantalla física 0,82. El
+  ajuste se ve al instante en preview y en capturas reales.
+- Los tubos emisivos tienen PointLight sin shadow + rocker en pared: igual que
+  `L` o `R3` de PS4, todos invocan `toggleRoomLight`.
+- Preferencias se escriben al instante dentro del snapshot versionado, sin
+  servicios externos ni nube.
 
-`roomLight` crea dos tubos físicos completos y dos `PointLight` sin sombra:
-no confunde main lamp de trabajo con iluminación general. `LOW` calibre pixel
-ratio 0,85 y desactiva bloom/SSAO; no pusher promesas de 60fps, medidas escritas.
-Exposición bajada a 0,88 y screen brightness bajada a 0,82 para partir contenido
-más cómodo. Options incluye transform de sensitivity y flip Y. Preferencias se
-persisten inmediatamente para evitar background save recién recargada { etape.
+Pruebas:
+- 7 unit nuevas cubren defaults, límites, detección por flanco, zona muerta y gatillos.
+- 2 e2e PS4: arranque con Cross, stick de movimiento, yaw, Workbench/Options
+  reload; R3 + light quality brightness persistencia por lectura del store.
+- En escenas software lentas se usan condiciones observables en vez de sleeps
+  fijos. El warm-up de shaders tampoco representa el rendimiento de una GPU real.
 
-Fallos observados en las pruebas y solución:
-- Timeouts de rendimiento software oscilaban según executes font term eval random
-  video decode. Se sustituyeron waits absolutas por `waitForFunction` en botones,
-  yaw, roomLight y lectura directa de IndexedDB, no timestamps dormidos.
-- Un registro v1 existente sin ajustes usaba defaults; `migrateSave` ya incluye
-  sanitize. Test directo `AFTER RELOAD` validó que prop eej = persisted point.
-- `settings:invert` ahora recurre a la misma escritura inmediata de demás cambios.
+Validación final del conjunto:
+- `npm run lint` y `typecheck`: sin errores.
+- `npm test`: 43 passed (7 archivos).
+- `npm run test:e2e`: 5 passed (2 mando + 3 flujo base).
+- `npm run build`: 63 módulos, app 196,01 kB y Three 856,66 kB. Lazy chunk Rapier.
+- `npm run shots`: 6 capturas actualizadas y tabla con GPU SwiftShader declarada.
 
-Validación actual:
-- 7 tests settings + 36 base unit = 43 passed.
-- 2 pruebas PS4 control + 3 original flow = 5 Playwright passed.
-- Reactor público version B36kWrVv: gamepad `connected=true`, options `settings`,
-  quality=low, roomLight=true, brillo 0,74, no console-errors. URL túnel:
-  https://skating-oriental-tea-kansas.trycloudflare.com/.
+Preview público nuevo `/assets/index-B36kWrVv.js`: settings real en
+`quality=low`, luz de techo encendida, contraste 0,76 y brillo 0,74. Mando
+`connected=true` y consola sin errores. Commit `f3dcac0`.
+
+## Cierre de T9
+Estado actualizado a done en docs/autopilot/STATE.md. La extensión no avanza a
+Fase 2. Queda pendiente validar un mando físico y una GPU real, algo que un
+entorno sin GPU dedicada no puede certificar.
