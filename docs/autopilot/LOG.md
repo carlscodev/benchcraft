@@ -1,0 +1,82 @@
+# Log de BENCHCRAFT (append-only)
+
+## T1 — scaffold, estado y sistema visual
+Se creó `/root/benchcraft` como proyecto independiente, con TS estricto
+(`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), Vite,
+Three, Rapier, Vitest, Playwright y ESLint. `DESIGN.md` define un taller de
+noche cálido/frío: materia PBR, parada de tungsteno, retícula mínima y tiempo
+de transiciones de cámara. `.env.example` declara ausencia de secretos.
+
+## T2 — núcleo simulado y tests
+Se implementaron el grafo de ensamblaje, compatibilidad, tornillos (rotación y
+avance por rosca), POST con pitidos y cables, modelo térmico y migración v1.
+Vitest cubre el orden de instalación, fuentes sobrecargadas, ausencia de
+componentes, pitidos, throttle/apagado, guardados corruptos y migración desde v0.
+Primer resultado: `32 passed`. Con test del grafo adicional, `36 passed`.
+
+## T3 — arte procedural
+Taller con banco de madera, lamp, monitor físico, portapapeles, teclado, espuma
+de piezas, etiquetas, ventana y herramientas. Cada pieza se modela específica:
+caja con vidrio y cautivos, placa base verde pcb con pines, disipador de aletas,
+RAM con difusor, GPU con ventiladores, M.2, PSU, cables y jeringa. No hay modelos
+externos ni placeholders. Audio sintetizado mediante Web Audio estándar.
+
+## T4 — render e interacción
+Spot cálido, relleno frío de ventana e IBL procedural con PMREM. Bloom por capa
+emisiva, SSAO opcional y banda de viñeta. Governor de calidad con histéresis,
+HUD retícula+prompt, gráficas drawer de monitor diegético y clipboard físico.
+Control FPS con colisión de banco y `WorkbenchCamera` blend/slerp.
+
+## T5 — bucle de juego completo
+Tienda del 24-pin que falta a la orden, compra 18 CR, entrega física en caja,
+apertura y pieza en bandeja. Montaje por sockets y subgrupos, 15 tornillos,
+pasta de 0.9 s y tres conexiones. Potencia exige CPU/RAM/GPU/EPS/24-pin. La placa
+reproduce POST en 3,35 s, pitidos y LED. Segundo arranque a OS. Benchmark 14 s
+con carga térmica; entrega paga 460 CR y sube reputación.
+
+## T6 — hallazgos del smoke y debugging sistemático
+Se reprodució primero una transformación 500 en Game causada por instrumentación
+mal ubicada dentro del constructor de PostFx (localizada por request HTTP).
+Luego, un bucle infinito al construir la silueta de edificios de la ventana:
+el primer ancho era negativo por `%` con signo, hacía que `x += 0` no avanzara
+y bloqueaba la inicialización. Se corrigió con módulo positivo.
+Tercero, un POST con `0 GB`: la suma catálogo era correcta (32 GB) pero el
+template dividía por 1024 otra vez. Se dejó assert en unit diagnostics.
+Tiempo después, el wrapper de pruebas no invocaba la API serializable: se
+reemplazó por llamadas explícitas a métodos del DebugApi. Pasaron tres e2e.
+Bucle validado: 7914 puntos, 41 °C, panel cerrado, cobro 562 CR, reputación 3,6,
+Rapier activo y consola sin errores.
+
+## T7 — medición, optimización y catálogo estático
+Se validó que las métricas agregaban sólo el último pase; ahora son totales por
+frame y RAF real no acotado. Se fusionó geometría estática por material sin
+tocar hitboxes, rotores, montajes ni física. La siguiente suite detectó
+incompatibilidad indexada/no indexada y se normalizó, con consola posterior limpia.
+Una escena de banco pasó de más de 3000 a 1190 draw calls agregados en la
+medición de referencia (belleza, transmisión, emisivos y sombras según el frame).
+Los cables además recibieron un canal de gestión y bridas visibles.
+Rapier quedó lazy chunk (~4,3 MB) para cargar primero el taller en móviles.
+
+## T8 — preview público y evidencia móvil
+Solicitud del usuario: preview público. Se probó LocalTunnel; HTML servido pero
+intersticio 511 según User-Agent. Se instaló el oficial `cloudflared` para evitarlo.
+Vite devolvió 403 `Blocked request. This host is not allowed`, corregido por una
+allowlist de túneles en `vite.config.js` (`trycloudflare.com`, `loca.lt`).
+Resultado probado: `https://frederick-employment-carries-themselves.trycloudflare.com/`
+carga `ready=true`, los assets de producción y WebGL, y queda en `mode=walk`
+al empezar.
+
+Se añadió inspección táctil de mesa (órbita + pellizco) y el encuadre automático
+para viewport vertical. La captura táctil inicial recortaba la caja; la segunda
+muestra la caja completa a 390×844, DPR 2 y `hasTouch=true`. No se declara
+jugabilidad móvil sin ratón/teclado.
+
+## Verificación final
+Ejecutados en secuencia contra la versión final:
+- `npm run lint`: 0 problemas.
+- `npm run typecheck`: 0 errores.
+- `npm test`: 36 passed, 6 files, 372 ms.
+- `npm run test:e2e`: 3 passed en 1,4 min (mesa, POST, cobro y persistencia).
+- `npm run build`: 61 módulos, app 184,66 kB /Three 856,66 kB + physics lazy.
+- `npm run shots`: 4 capturas sociales + perf. Metrics en la tabla de PERFORMANCE,
+  detectada GPU SwiftShader. No verificada calidad de GPU real.

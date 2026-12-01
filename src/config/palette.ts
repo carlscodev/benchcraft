@@ -1,0 +1,35 @@
+/** Paleta semántica compartida por materiales, luces y texturas de canvas. */
+export const PALETTE = {
+  ink: 0x0b0d0f,
+  graphite: 0x1b1e22,
+  graphiteLight: 0x2a2e33,
+  steel: 0x8d949c,
+  steelDark: 0x4c5259,
+  paper: 0xe7dfcc,
+  tungsten: 0xffb26b,
+  cold: 0x9db9e6,
+  safety: 0xff6a2b,
+  pcb: 0x17402e,
+  pcbBlack: 0x14181a,
+  copper: 0xb06c3d,
+  led: 0x7bf0ff,
+  ok: 0x79d68a,
+  fault: 0xff5a4f,
+  desk: 0x6c4b32,
+  floor: 0x2b2a27,
+  wall: 0x494743,
+} as const;
+
+export const CSS = {
+  ink: '#0b0d0f',
+  paper: '#e7dfcc',
+  tungsten: '#ffb26b',
+  cold: '#9db9e6',
+  safety: '#ff6a2b',
+  led: '#7bf0ff',
+  ok: '#79d68a',
+  fault: '#ff5a4f',
+  amber: '#ffb347',
+  screenInk: '#100d09',
+  pcb: '#17402e',
+} as const;

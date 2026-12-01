@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0d0f" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:title" content="BENCHCRAFT — Taller de ensamblaje" />
+    <meta property="og:description" content="Ensambla tu PC pieza a pieza en un taller nocturno. Tornillos, cables, POST y benchmark." />
+    <meta property="og:image" content="/og-benchcraft.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BENCHCRAFT — Taller de ensamblaje" />
+    <meta name="twitter:description" content="Simulador en primera persona de ensamblaje de PC, 100% procedural." />
+    <meta
+      name="description"
+      content="BENCHCRAFT — simulador en primera persona de ensamblaje de PC. Taller procedural, ensamblaje táctil, POST real y benchmark."
+    />
+    <title>BENCHCRAFT — Taller de ensamblaje</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene" aria-label="Taller de ensamblaje en 3D" tabindex="0"></canvas>
+
+      <div id="hud" class="hud" aria-hidden="true">
+        <div id="reticle" class="reticle"></div>
+        <div id="prompt" class="prompt"></div>
+      </div>
+
+      <div id="boot" class="boot">
+        <div class="boot__inner">
+          <p class="boot__kicker">TALLER DE HARDWARE · TURNO DE NOCHE</p>
+          <h1 class="boot__title">BENCH<span>CRAFT</span></h1>
+          <p class="boot__line">
+            Un pedido sobre la mesa. Una caja vacía. Todo lo demás lo pones tú.
+          </p>
+          <button id="enter" class="boot__enter" type="button">
+            <span>Haz clic para entrar al taller</span>
+            <small>Ratón + teclado · Esc para liberar el cursor</small>
+          </button>
+          <p class="boot__foot">
+            WASD moverse · E interactuar · F3 métricas · el monitor y el
+            portapapeles son objetos, no menús
+          </p>
+        </div>
+      </div>
+
+      <div id="perf" class="perf" hidden></div>
+      <div id="toast" class="toast" aria-live="polite"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

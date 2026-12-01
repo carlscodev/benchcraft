@@ -1,0 +1,9 @@
+node_modules
+dist
+test-results
+playwright-report
+docs/screenshots/*.tmp.png
+.env
+.env.local
+*.log
+.DS_Store

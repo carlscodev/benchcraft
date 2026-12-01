@@ -1,0 +1,27 @@
+{
+  "orders": [
+    {
+      "id": "A-114",
+      "client": "Estudio Braulio Vidal",
+      "title": "Estación de trabajo — modelado BIM",
+      "deadlineLabel": "HOY · 06:00",
+      "spec": "AM5 · 32 GB DDR5 · GPU ≥ 12 GB · NVMe 1 TB",
+      "requirements": {
+        "socket": "AM5",
+        "minRamGb": 32,
+        "minVramGb": 12,
+        "minStorageGb": 1000,
+        "minPsuWatts": 600,
+        "minBenchScore": 4200,
+        "maxCpuTempC": 96
+      },
+      "payout": 460,
+      "reputation": 0.4,
+      "notes": [
+        "El cliente hace renderizado por CPU y trabaja con planos de 2 GB. No escatimes en RAM.",
+        "La caja irá bajo una mesa con 60 cm de alto. Deja el panel de vidrio accesible.",
+        "Factura al entregar. No se admiten devoluciones por polvo."
+      ]
+    }
+  ]
+}
