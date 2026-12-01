@@ -142,3 +142,8 @@ El usuario pidió dejar el proyecto tal como está y subirlo a GitHub antes del
 borrado local. Se evita seguir ajustando la silla u otras features. Se documentó
 explícitamente el último test rojo (roll de la silla) y se sube la versión tal
 cual con rama phase-1 y todos los assets. No se le ha añadido false marker de approval.
+
+## Respaldo y cierre local
+`gh repo create benchcraft --public ... --push` completó correctamente y
+`gh repo edit --default-branch phase-1` coninció hash con HEAD. Original guardado
+no requerirá force-push. El siguiente paso es eliminar únicamente `/root/benchcraft`.

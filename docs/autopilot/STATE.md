@@ -5,9 +5,9 @@
   el usuario: mando PS4, configuración de gráficos persistida, menor exposición
   de pantalla y luz general del taller.
 - Status: paused — cierre a petición del usuario.
-- Current task: backup en GitHub y borrado de la copia local `/root/benchcraft`.
-- Next action: cliente GH autenticado (`carlscodev`) → crear GitHub remoto → push
-  → verificación de pref/prences → borrar local; no borrar ni publicar otros proyectos.
+- Current task: respaldo remoto verificado. Se eliminará local expresa.
+- Next action: para retomar, clonar https://github.com/carlscodev/benchcraft y
+  revisar `phase-1`. No seguir desarrollando en `/root`.
 - Main commit previo: `f3dcac0`.
 
 ## Verificación final ejecutada
@@ -75,3 +75,11 @@ benchcraft**, preservando el mejor repositorio de GitHub y los demás proyectos.
 terminado:** la prueba de rodadura de la silla no supera su espera latest release.
 El archivo de `docs/UNVERIFIED.md` detalla exactamente esa limitación sin presentar
 approval ficticio.
+
+
+## Backup confirmado
+
+- Repo público: https://github.com/carlscodev/benchcraft
+- Rama remota default `phase-1` con todos los assets. GitHub CLI auth ok.
+- Último snapshot funcional sincronizado de troche archive WIP.
+- El test de roll sigue documentado rojo; no se ha falseado unit/e2e gating.
