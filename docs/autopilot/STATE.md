@@ -4,12 +4,11 @@
   monitor diegético, benchmark térmico e IndexedDB) y la extensión solicitada por
   el usuario: mando PS4, configuración de gráficos persistida, menor exposición
   de pantalla y luz general del taller.
-- Status: done
-- Current task: cerrada la Fase 1 y la extensión T9 en rama `phase-1`.
-- Next action: `/resume` para pruebas específicas en el dispositivo del usuario
-  (mando y GPU reales). Preview actual: https://skating-oriental-tea-kansas.trycloudflare.com/.
-- Main commit: `f3dcac0` — `feat(controles): mapeo PS4, ajustes persistentes y
-  luz del taller`. Commit base: `8cc0a81`.
+- Status: paused — cierre a petición del usuario.
+- Current task: backup en GitHub y borrado de la copia local `/root/benchcraft`.
+- Next action: cliente GH autenticado (`carlscodev`) → crear GitHub remoto → push
+  → verificación de pref/prences → borrar local; no borrar ni publicar otros proyectos.
+- Main commit previo: `f3dcac0`.
 
 ## Verificación final ejecutada
 
@@ -64,3 +63,15 @@
 
 Las averías, limpieza de polvo, catálogo ampliado y fases siguientes no están
 implementadas. La nueva extensión no altera pedidos ni reglas de compatibilidad.
+
+
+## Parada expresa del usuario
+
+El usuario pidió dejar de desarrollar ("dejalo asi, eliminalo todo pero antes ubelo
+a github"). Se interpreta **backup remoto + borrado local del proyecto
+benchcraft**, preservando el mejor repositorio de GitHub y los demás proyectos.
+
+`npm run typecheck` y `lint` están limpios. **No se da el workspace siguiente como
+terminado:** la prueba de rodadura de la silla no supera su espera latest release.
+El archivo de `docs/UNVERIFIED.md` detalla exactamente esa limitación sin presentar
+approval ficticio.

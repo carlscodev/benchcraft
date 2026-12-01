@@ -171,6 +171,7 @@ export class BuildView {
     this.psu = buildPsu(materials);
     this.root.name = 'build';
     this.caseMesh.root.position.copy(LAYOUT.case.position);
+    this.caseMesh.root.rotation.y = Math.PI;
     this.root.add(this.caseMesh.root);
 
     const cableEnd = (local: THREE.Vector3): { caseLocal: THREE.Vector3; orientation: THREE.Quaternion } => ({
@@ -256,7 +257,7 @@ export class BuildView {
     this.setupTools();
     this.setupPasteBlob();
     this.deliveryBox = buildDeliveryBox(materials);
-    this.deliveryBox.position.set(1.12, BENCH_TOP, -2.02);
+    this.deliveryBox.position.set(2.94, BENCH_TOP, -0.72);
     this.deliveryBox.visible = false;
     this.deliveryHitbox = makeHitbox('open-delivery', 0.24, 0.18, 0.2, [0, 0.09, 0]);
     this.deliveryHitbox.userData['enabled'] = false;

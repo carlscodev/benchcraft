@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LAYOUT } from '../config/layout';
 
-export type FocusMode = 'bench' | 'monitor' | 'clipboard';
+export type FocusMode = 'bench' | 'monitor' | 'clipboard' | 'chair';
 
 const EASE = (t: number): number => {
   const clamped = Math.min(1, Math.max(0, t));
@@ -27,7 +27,10 @@ export class WorkbenchCamera {
   private duration = 0.48;
   private returning = false;
   private returnMode: FocusMode | null = null;
-  private orbitYaw = 0.64;
+  private orbitYaw = -0.64;
+  private readonly chairFocus = new THREE.Vector3(1.85, 0, 1.25);
+  private chairYaw = -0.22;
+  private chairPitch = -0.04;
   private orbitPitch = 0.16;
   private orbitDistance = 1.02;
   private targetDistance = 1.02;
@@ -44,8 +47,21 @@ export class WorkbenchCamera {
     this.camera = camera;
   }
 
+  setChairPose(position: THREE.Vector3, yaw: number, pitch: number): void {
+    this.chairFocus.copy(position);
+    this.chairYaw = yaw;
+    this.chairPitch = pitch;
+  }
+
   private focusPose(mode: FocusMode): { position: THREE.Vector3; quaternion: THREE.Quaternion; fov: number } {
     const portrait = this.camera.aspect < 0.85;
+    if (mode === 'chair') {
+      const position = new THREE.Vector3(this.chairFocus.x, 1.18, this.chairFocus.z + 0.08);
+      const target = position.clone().add(
+        new THREE.Vector3(-Math.sin(this.chairYaw), Math.sin(this.chairPitch) * 0.7, -Math.cos(this.chairYaw)),
+      );
+      return { position, quaternion: this.lookQuaternion(position, target), fov: portrait ? 64 : 58 };
+    }
     if (mode === 'bench') {
       const position = this.orbitTarget.clone().add(
         new THREE.Vector3(
@@ -78,13 +94,13 @@ export class WorkbenchCamera {
 
   enter(mode: FocusMode): void {
     if (mode === 'bench') {
-      this.orbitYaw = 0.64;
+      this.orbitYaw = -0.64;
       this.orbitPitch = 0.16;
       this.orbitDistance = 1.02;
       this.targetDistance = 1.02;
     }
     const pose = this.focusPose(mode);
-    this.beginTransition(pose.position, pose.quaternion, pose.fov, mode === 'monitor' ? 0.42 : 0.5);
+    this.beginTransition(pose.position, pose.quaternion, pose.fov, mode === 'monitor' ? 0.42 : mode === 'chair' ? 0.58 : 0.5);
     this.mode = mode;
     this.returning = false;
   }
@@ -127,9 +143,9 @@ export class WorkbenchCamera {
 
   update(dt: number): void {
     if (!this.transitioning) {
-      if (this.mode === 'bench') {
+      if (this.mode === 'bench' || this.mode === 'chair') {
         this.orbitDistance = THREE.MathUtils.damp(this.orbitDistance, this.targetDistance, 8, dt);
-        const pose = this.focusPose('bench');
+        const pose = this.focusPose(this.mode);
         this.camera.position.copy(pose.position);
         this.camera.quaternion.copy(pose.quaternion);
         this.camera.fov = THREE.MathUtils.damp(this.camera.fov, pose.fov, 9, dt);

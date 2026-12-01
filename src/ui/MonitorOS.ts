@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PostLine } from '../hardware/Diagnostics';
 
-export type MonitorPage = 'order' | 'shop' | 'bios' | 'fault' | 'os' | 'stress' | 'settings';
+export type MonitorPage = 'order' | 'shop' | 'bios' | 'fault' | 'os' | 'stress' | 'settings' | 'desktop' | 'browser';
 
 export interface ChecklistItem {
   readonly label: string;
@@ -58,6 +58,9 @@ export interface MonitorState {
   roomLight: boolean;
   controllerConnected: boolean;
   controllerId: string;
+  guide: string;
+  guideId: string;
+  browserTab: 'home' | 'guide' | 'parts' | 'post';
 }
 
 interface Hotspot {
@@ -98,6 +101,7 @@ export class MonitorOS {
   private timer = 0;
   private state: MonitorState | null = null;
   private blink = 0;
+  private startMenuOpen = false;
 
   constructor(renderer: THREE.WebGLRenderer) {
     this.canvas = document.createElement('canvas');
@@ -161,6 +165,16 @@ export class MonitorOS {
   }
 
   invalidate(): void {
+    this.dirty = true;
+  }
+
+  toggleStartMenu(): void {
+    this.startMenuOpen = !this.startMenuOpen;
+    this.dirty = true;
+  }
+
+  closeStartMenu(): void {
+    this.startMenuOpen = false;
     this.dirty = true;
   }
 
@@ -310,35 +324,76 @@ export class MonitorOS {
     this.text(`CR ${fmt(state.wallet)}`, W - 40, 82, 18, GREEN, 500, 'right');
     this.text(`REP ${state.reputation.toFixed(1)}`, W - 160, 82, 14, AMBER_DIM, 400, 'right');
 
-    if (state.page === 'order') this.drawOrder(state);
-    else if (state.page === 'shop') this.drawShop(state);
-    else if (state.page === 'bios' || state.page === 'fault') this.drawPost(state, fault);
-    else if (state.page === 'os') this.drawOs(state);
-    else if (state.page === 'stress') this.drawStress(state);
-    else this.drawSettings(state);
+    if (state.page === 'desktop') this.drawDesktop(state);
+    else if (state.page === 'browser') this.drawBrowser(state);
+    else {
+      this.drawAppChrome(this.appTitle(state.page));
+      if (state.page === 'order') this.drawOrder(state);
+      else if (state.page === 'shop') this.drawShop(state);
+      else if (state.page === 'bios' || state.page === 'fault') this.drawPost(state, fault);
+      else if (state.page === 'os') this.drawOs(state);
+      else if (state.page === 'stress') this.drawStress(state);
+      else this.drawSettings(state);
+    }
 
     this.drawFooter(state);
     this.overlay();
   }
 
+
+  private wrapped(value: string, x: number, y: number, width: number, size: number, color: string, lineHeight: number): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = `500 ${size}px ${TECH}`;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = color;
+    const words = value.split(' ');
+    let line = '';
+    let currentY = y;
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && ctx.measureText(candidate).width > width) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 3;
+        ctx.fillText(line, x, currentY);
+        currentY += lineHeight;
+        line = word;
+      } else line = candidate;
+    }
+    if (line) ctx.fillText(line, x, currentY);
+    ctx.restore();
+  }
+
   private drawFooter(state: MonitorState): void {
-    this.line(40, 588, W - 40, 588);
+    this.ctx.fillStyle = 'rgba(9, 15, 23, 0.95)';
+    this.ctx.fillRect(0, 590, W, 50);
+    this.line(0, 590, W, 590, 'rgba(157, 185, 230, 0.26)');
+    this.ctx.fillStyle = '#8fb6e6';
+    this.ctx.fillRect(14, 599, 14, 14);
+    this.ctx.fillStyle = '#ff6a2b';
+    this.ctx.fillRect(30, 599, 14, 14);
+    this.ctx.fillRect(14, 615, 14, 14);
+    this.ctx.fillStyle = '#8fb6e6';
+    this.ctx.fillRect(30, 615, 14, 14);
+    this.hotspots.push({ x: 4, y: 594, w: 108, h: 42, action: 'app:start', enabled: true });
+    this.text('NORDA', 58, 620, 13, '#dbe8f7', 600);
     const pages: Array<[string, string, MonitorPage]> = [
       ['PEDIDO', 'page:order', 'order'],
       ['TIENDA', 'page:shop', 'shop'],
       ['SISTEMA', 'page:system', 'os'],
       ['AJUSTES', 'page:settings', 'settings'],
     ];
-    let x = 40;
+    let x = 122;
     for (const [label, action, page] of pages) {
       const active = state.page === page || (page === 'os' && (state.page === 'stress' || state.page === 'bios' || state.page === 'fault'));
       const w = 92;
       this.hotspots.push({ x, y: 600, w, h: 26, action, enabled: true });
-      this.text(`[ ${label} ]`, x + 8, 620, 13, active ? AMBER : AMBER_DIM, active ? 600 : 400);
+      this.text(`[ ${label} ]`, x + 8, 620, 13, active ? '#8fb6e6' : 'rgba(157, 185, 230, 0.5)', active ? 600 : 400);
       x += w;
     }
     this.text(
-      'RATÓN  MOVER / [LMB] PULSAR / [RMB] SALIR',
+      'APPS LOCALES · DA CLIC · [RMB] SALIR',
       W - 40,
       620,
       12,
@@ -368,38 +423,11 @@ export class MonitorOS {
       this.text(note, 62, 336 + index * 26, 14, 'rgba(231,223,204,0.66)');
     });
 
-    this.panel(40, 424, 580, 136, 'ESTADO DEL SISTEMA');
-    if (state.blocking.length > 0) {
-      this.text('BLOQUEO FÍSICO', 58, 458, 12, RED, 600);
-      this.text(state.blocking[0] ?? '', 58, 484, 14, RED);
-      if (state.blocking[1]) this.text(state.blocking[1], 58, 506, 13, 'rgba(255,106,95,0.8)');
-    } else if (state.warnings.length > 0) {
-      this.text('AVISOS', 58, 458, 12, AMBER, 600);
-      this.text(state.warnings[0] ?? '', 58, 484, 14, AMBER);
-      if (state.warnings[1]) this.text(state.warnings[1], 58, 506, 13, AMBER_DIM);
-    } else {
-      this.text('MONTAJE SIN AVISOS', 58, 458, 12, GREEN, 600);
-      this.text('Pulsa el botón físico de la caja para hacer POST.', 58, 484, 14, 'rgba(231,223,204,0.66)');
-    }
-    this.text(state.lastMessage, 58, 540, 12, AMBER_DIM);
-
-    this.panel(652, 96, 332, 508, 'CHECKLIST');
-    state.checklist.slice(0, 11).forEach((item, index) => {
-      const y = 132 + index * 39;
-      const ctx = this.ctx;
-      ctx.strokeStyle = item.done ? GREEN : 'rgba(255,179,71,0.5)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(672, y - 14, 16, 16);
-      if (item.done) {
-        ctx.strokeStyle = GREEN;
-        ctx.beginPath();
-        ctx.moveTo(676, y - 6);
-        ctx.lineTo(680, y - 2);
-        ctx.lineTo(688, y - 12);
-        ctx.stroke();
-      }
-      this.text(item.label, 700, y, 13, item.done ? 'rgba(231,223,204,0.88)' : 'rgba(231,223,204,0.42)');
-    });
+    this.panel(40, 424, 580, 142, 'SIGUIENTE PASO');
+    this.wrapped(state.guide, 58, 462, 546, 13, AMBER, 21);
+    if (state.blocking[0]) this.text(state.blocking[0], 58, 522, 12, RED, 500);
+    else if (state.warnings[0]) this.text(state.warnings[0], 58, 522, 12, AMBER, 400);
+    this.text(state.lastMessage, 58, 548, 12, AMBER_DIM);
 
     // El footer ocupa la zona inferior; los botones viven sobre el panel.
     if (!delivered) {
@@ -413,6 +441,17 @@ export class MonitorOS {
     this.text('SUMINISTROS', 40, 108, 28, AMBER, 500, 'left', LABEL, false);
     this.text('ENTREGA INMEDIATA EN BANDEJA · SIN DEVOLUCIONES', 40, 130, 12, AMBER_DIM);
     this.button('page:order', 40, 146, 110, 30, 'VOLVER');
+    const shortcut = state.shopItems.find((item) => item.id === 'cable-atx24');
+    this.button(
+      'buy:cable-atx24',
+      694,
+      146,
+      290,
+      36,
+      shortcut?.state === 'available' ? 'ATAJO: 24-PIN ATX · 18 CR' : '24-PIN YA EN TU INVENTARIO',
+      shortcut?.state === 'available',
+      shortcut?.state === 'available' ? 'good' : 'normal',
+    );
     this.text(`PÁGINA ${state.shopPage + 1} / ${Math.max(1, state.shopPages)}`, W - 110, 166, 12, AMBER_DIM, 400, 'right');
     this.hotspots.push({ x: W - 210, y: 146, w: 80, h: 26, action: 'shop:prev', enabled: state.shopPage > 0 });
     this.hotspots.push({ x: W - 130, y: 146, w: 80, h: 26, action: 'shop:next', enabled: state.shopPage < state.shopPages - 1 });
@@ -660,6 +699,194 @@ export class MonitorOS {
       ctx.stroke();
       ctx.restore();
     }
+    if (this.startMenuOpen && this.focused) this.drawStartMenu();
     this.texture.needsUpdate = true;
   }
+
+  private appTitle(page: MonitorPage): string {
+    if (page === 'order') return 'Pedidos de taller A-114';
+    if (page === 'shop') return 'Suministros NORDA · tienda online';
+    if (page === 'os') return 'NORDA System Monitor';
+    if (page === 'settings') return 'Configuración del taller';
+    if (page === 'stress') return 'NORDA Stress Orchestrator';
+    if (page === 'bios' || page === 'fault') return 'Diagnóstico de hardware';
+    return 'NORDA Desktop';
+  }
+
+  private drawAppChrome(title: string): void {
+    const ctx = this.ctx;
+    ctx.fillStyle = 'rgba(18, 24, 31, 0.78)';
+    ctx.fillRect(26, 86, W - 52, 22);
+    this.text(title, 38, 104, 12, 'rgba(219, 232, 247, 0.56)', 500);
+    this.hotspots.push({ x: W - 61, y: 88, w: 34, h: 20, action: 'app:desktop', enabled: true });
+    this.text('×', W - 48, 104, 18, '#dbe8f7', 400, 'left', TECH, false);
+  }
+
+  private drawDesktop(state: MonitorState): void {
+    const ctx = this.ctx;
+    ctx.fillStyle = 'rgba(11, 17, 25, 0.65)';
+    ctx.fillRect(20, 94, 388, 462);
+    const apps: Array<{ action: string; label: string; sub: string; color: string }> = [
+      { action: 'app:order', label: 'PEDIDOS', sub: 'Orden activa A-114', color: '#ffb347' },
+      { action: 'app:shop', label: 'SUMINISTROS', sub: 'Tienda de cable y PSU', color: '#79d68a' },
+      { action: 'app:browser', label: 'NAVEGADOR', sub: 'Docs & soporte · offline', color: '#8fb6e6' },
+      { action: 'app:system', label: 'SISTEMA', sub: 'POST, térmica & estrés', color: '#7bf0ff' },
+      { action: 'app:settings', label: 'AJUSTES', sub: 'Gráficos, control y luz', color: '#d7d1c2' },
+      { action: 'browser:guide', label: 'GUÍA RÁPIDA', sub: 'Qué tocar a continuación', color: '#ff6a2b' },
+    ];
+    apps.forEach((app, index) => {
+      const col = index % 2;
+      const row = Math.floor(index / 2);
+      const x = 48 + col * 188;
+      const y = 116 + row * 145;
+      this.hotspots.push({ x, y, w: 162, h: 108, action: app.action, enabled: true });
+      ctx.fillStyle = 'rgba(255,255,255,0.025)';
+      ctx.fillRect(x, y, 162, 108);
+      ctx.strokeStyle = 'rgba(157, 185, 230, 0.24)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, 162, 108);
+      ctx.fillStyle = app.color;
+      ctx.fillRect(x + 16, y + 16, 30, 30);
+      ctx.strokeStyle = 'rgba(240, 247, 255, 0.55)';
+      ctx.strokeRect(x + 20, y + 20, 22, 22);
+      this.text(app.label, x + 16, y + 72, 16, '#dbe8f7', 600);
+      this.text(app.sub, x + 16, y + 93, 11, 'rgba(157, 185, 230, 0.68)');
+    });
+    this.panel(450, 96, 534, 216, 'CAPITAL INICIAL DEL TALLER');
+    this.text(`CR ${state.wallet}`, 478, 174, 46, GREEN, 600, 'left', LABEL, false);
+    this.text(`REP ${state.reputation.toFixed(1)}`, 478, 206, 16, AMBER_DIM, 500);
+    this.text('Este dinero es para comprar piezas de la orden.', 478, 244, 13, 'rgba(219, 232, 247, 0.64)');
+    this.text('Compra sólo lo necesario para pasar el POST.', 478, 270, 13, 'rgba(219, 232, 247, 0.64)');
+    this.panel(450, 332, 534, 236, 'SIGUIENTE PASO');
+    this.wrapped(state.guide, 478, 386, 480, 16, AMBER, 22);
+    this.text('Navega por las apps con clic de ratón o mando.', 478, 424, 13, 'rgba(219, 232, 247, 0.64)');
+    this.text('Nada de menús ocultos ni buscar controles: siempre aquí.', 478, 452, 13, 'rgba(219, 232, 247, 0.64)');
+    this.button('app:order', 478, 494, 252, 44, 'CONTINUAR EL MONTAJE', true, 'good');
+    this.text('F1 · Tutorial si no sabes qué tocar', 478, 554, 11, AMBER_DIM);
+  }
+
+  private drawStartMenu(): void {
+    const ctx = this.ctx;
+    const x = 6;
+    const y = 282;
+    const w = 306;
+    const h = 308;
+    ctx.save();
+    ctx.globalAlpha = 0.99;
+    ctx.fillStyle = '#121c26';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(157, 185, 230, 0.42)';
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+    this.text('BENCHCRAFT Desktop', x + 18, y + 35, 19, '#dbe8f7', 600);
+    const options: Array<[string, string]> = [
+      ['Pedido activo', 'app:order'],
+      ['Tienda y atajo de dinero', 'app:shop'],
+      ['Navegador offline', 'app:browser'],
+      ['Sistema y benchmark', 'app:system'],
+      ['Ajustes + PS4 + calidad', 'app:settings'],
+      ['Guía paso a paso', 'browser:guide'],
+    ];
+    options.forEach(([label, action], index) => {
+      const yy = y + 58 + index * 35;
+      this.hotspots.push({ x: x + 10, y: yy - 20, w: w - 20, h: 28, action, enabled: true });
+      this.text(`› ${label}`, x + 18, yy, 14, '#c4d2df', 500);
+    });
+  }
+
+  private drawBrowser(state: MonitorState): void {
+    const ctx = this.ctx;
+    const tabNames: Record<MonitorState['browserTab'], string> = {
+      home: 'Inicio',
+      guide: 'Guía de montaje',
+      parts: 'Suministros',
+      post: 'POST y errores',
+    };
+    this.text('Navegador NORDA', 40, 114, 20, '#dbe8f7', 600);
+    ctx.fillStyle = 'rgba(219, 232, 247, 0.07)';
+    ctx.fillRect(40, 128, 944, 32);
+    this.button('browser:home', 48, 134, 34, 24, '←', true);
+    this.text(`local://${tabNames[state.browserTab].toLowerCase().replace(' ', '-')}`, 96, 151, 12, COLD, 400);
+    this.text('SIN INTERNET · DOCUMENTOS LOCALES', W - 40, 150, 11, AMBER_DIM, 400, 'right');
+    const tabs: Array<[MonitorState['browserTab'], string, string]> = [
+      ['home', 'INICIO', 'browser:home'],
+      ['guide', 'GUÍA', 'browser:guide'],
+      ['parts', 'PIEZAS', 'browser:parts'],
+      ['post', 'POST / LED', 'browser:post'],
+    ];
+    let tabX = 48;
+    for (const [id, label, action] of tabs) {
+      this.hotspots.push({ x: tabX, y: 172, w: 110, h: 32, action, enabled: true });
+      this.text(`[ ${label} ]`, tabX + 9, 194, 13, state.browserTab === id ? AMBER : AMBER_DIM, 500);
+      tabX += 117;
+    }
+    this.line(40, 216, W - 40, 216, 'rgba(157, 185, 230, 0.32)');
+    if (state.browserTab === 'home') this.browserHome(state);
+    else if (state.browserTab === 'guide') this.browserGuide(state);
+    else if (state.browserTab === 'parts') this.browserParts();
+    else this.browserPost();
+  }
+
+  private browserHome(state: MonitorState): void {
+    this.text('Soporte del taller · Workspace', 48, 266, 31, '#dbe8f7', 600);
+    this.text('Accesos directos para empezar sin adivinar controles', 48, 298, 14, AMBER_DIM);
+    this.button('browser:guide', 48, 326, 292, 92, 'CÓMO EMPEZAR');
+    this.button('browser:parts', 364, 326, 292, 92, 'COMPRAR PIEZAS');
+    this.button('app:system', 680, 326, 292, 92, 'POST / BENCHMARK');
+    this.panel(48, 446, 924, 78, 'SIGUIENTE HINT');
+    this.text(state.guide, 66, 494, 15, AMBER, 500);
+    this.text(`Saldo CR ${state.wallet}. PEDIDO ${state.orderId}. ${state.client}`, 48, 560, 12, AMBER_DIM);
+  }
+
+  private browserGuide(state: MonitorState): void {
+    this.text('Primer montaje · guía de campo', 48, 264, 29, '#dbe8f7', 600);
+    this.text('Cómo no quedarse atascado en la primera orden', 48, 294, 14, AMBER_DIM);
+    const steps = [
+      '1. COMPRA 24-pin: tienes capital inicial en el saldo.',
+      '2. ENTREGA: abre la caja física de la bandeja.',
+      '3. SUELTA 2 TORNILLOS: afloja el vidrio manteniendo cuadrado.',
+      '4. MONTA mobo + tornillos → CPU → pasta → cooler.',
+      '5. RAM ×2, M.2, GPU, PSU, sus tornillos y los 3 cables.',
+      '6. CIERRA vidrio y aprieta los 2 cautivos. Enciende y haz POST.',
+      '7. SISTEMA → ESTRÉS: ≥4200 puntos y ≤96 °C. ENTREGA +460 CR.',
+    ];
+    steps.forEach((step, index) => this.text(step, 48, 332 + index * 30, 15, index === 0 ? AMBER : '#c4d2df', 500));
+    this.button('app:order', 724, 508, 248, 40, 'IR AL CHECKLIST');
+    this.text(state.guide, 48, 556, 13, AMBER, 600);
+  }
+
+  private browserParts(): void {
+    this.text('Catálogo de suministros NORDA', 48, 264, 29, '#dbe8f7', 600);
+    this.text('Precios reales en el juego, comprar en la app TIENDA', 48, 294, 13, AMBER_DIM);
+    const rows: readonly [string, string, string][] = [
+      ['Cable 24-pin ATX', '610 mm · conector doble raíl · OBLIGATORIO PARA POWER', '18 CR'],
+      ['Cable EPS 8-pin CPU', '650 mm · ocho pines de alimentación CPU', '9 CR'],
+      ['Cable PCIe 8-pin GPU', '600 mm · conector PCIe con doble clip', '11 CR'],
+    ];
+    rows.forEach((row, index) => {
+      this.panel(48, 324 + index * 66, 924, 56);
+      this.text(row[0], 64, 350 + index * 66, 17, '#dbe8f7', 600);
+      this.text(row[1], 64, 372 + index * 66, 12, AMBER_DIM);
+      this.text(row[2], 924, 352 + index * 66, 16, GREEN, 600, 'right');
+    });
+    this.button('app:shop', 48, 544, 316, 36, 'COMPRAR EN LA TIENDA REAL', true, 'good');
+  }
+
+  private browserPost(): void {
+    this.text('POST · códigos de depuración LGA', 48, 264, 29, '#dbe8f7', 600);
+    this.text('Si el monitor se queda negro: apaga antes de tocar hardware.', 48, 294, 14, AMBER_DIM);
+    const items: Array<[string, string]> = [
+      ['LED CPU · 5 cortos', 'CPU ausente o sin su instalación física. Verifica el socket y la IHS.'],
+      ['LED DRAM · 3 largos', 'No reconoce ninguna DDR5. Inserta y presiona cada módulo hasta los seguros.'],
+      ['LED VGA · 1 largo + 2 cortos', 'La GPU no está insertada o falta el conector PCIe de alimentación.'],
+      ['SIN STANDBY', 'Fuente o 24-pin ausente. Revise PSU antes de intentar forzar el arranque.'],
+      ['TÉRMICO > 105 °C', 'Apagado protectivo. Pasta ausente, cooler sin montar o flujo insuficiente.'],
+    ];
+    items.forEach((item, index) => {
+      this.text(item[0], 48, 336 + index * 48, 16, RED, 600);
+      this.text(item[1], 248, 336 + index * 48, 14, '#c4d2df', 400);
+    });
+    this.button('app:system', 48, 407 + 4 * 48, 260, 36, 'ABRIR EL POST');
+  }
+
 }

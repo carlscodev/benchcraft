@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { LAYOUT, BENCH_TOP } from '../config/layout';
+import { LAYOUT, BENCH_TOP, ASSEMBLY_BENCH } from '../config/layout';
 import { CSS } from '../config/palette';
 import type { MaterialLibrary } from './Materials';
 import { labelTexture, makeTexture } from './Materials';
 import {
   box,
+  mergeStaticChildren,
   cylinder,
   labelPlane,
   mesh,
@@ -43,6 +44,32 @@ function rodBetween(
   rod.position.copy(start).add(end).multiplyScalar(0.5);
   rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
   return rod;
+}
+
+function keyboardLegendTexture(): THREE.CanvasTexture {
+  return makeTexture(1024, 384, (ctx) => {
+    ctx.clearRect(0, 0, 1024, 384);
+    const rows: Array<Array<{ key: string; hot?: boolean }>> = [
+      ['ESC', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'DEL'].map((key) => ({ key, hot: ['ESC', 'F1', 'F3'].includes(key) })),
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '"', 'BACK', 'HOME'].map((key) => ({ key })),
+      ['TAB', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']', '\\'].map((key) => ({ key })),
+      ['CAPS', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', '\'', 'END', 'ENTER'].map((key) => ({ key })),
+      ['SHIFT', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/', 'CTRL', 'AUX', '↑'].map((key) => ({ key })),
+      ['CTRL', 'WIN', 'ALT', '', 'SPACE', 'FN'].map((key) => ({ key })),
+    ];
+    for (let row = 0; row < rows.length; row += 1) {
+      const entries = rows[row];
+      if (!entries) continue;
+      for (let col = 0; col < entries.length; col += 1) {
+        const entry = entries[col];
+        if (!entry) continue;
+        ctx.font = `${entry.hot ? 600 : 400} ${entry.key.length > 2 ? 12 : 15}px ui-monospace, Consolas, monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = entry.hot ? '#ffb26b' : '#ede8d5';
+        ctx.fillText(entry.key, 42 + col * 69, 48 + row * 60);
+      }
+    }
+  });
 }
 
 function windowTexture(): THREE.CanvasTexture {
@@ -273,6 +300,7 @@ export class Workshop {
     this.root.name = 'workshop';
     this.buildRoom();
     this.buildBench();
+    this.buildAssemblyBench();
     const monitor = this.buildMonitor();
     this.screenMaterial = monitor.material;
     this.screenMesh = monitor.mesh;
@@ -328,6 +356,47 @@ export class Workshop {
       cardboard.rotation.y = rot;
       this.root.add(cardboard);
     }
+  }
+
+
+  private buildAssemblyBench(): void {
+    const m = this.materials;
+    const { center, width, depth } = ASSEMBLY_BENCH;
+    const group = new THREE.Group();
+    this.root.add(group);
+    group.add(roundedBox(width, 0.062, depth, m.wood, 0.014, [center.x, center.y + 0.03, center.z]));
+    // Marco de acero de la bancada y faldón frontal.
+    for (const x of [center.x - width / 2 + 0.13, center.x + width / 2 - 0.13]) {
+      for (const z of [center.z - depth / 2 + 0.1, center.z + depth / 2 - 0.1]) {
+        group.add(box(0.055, 0.74, 0.055, m.steelDark, [x, 0.38, z]));
+      }
+    }
+    group.add(box(width - 0.04, 0.085, 0.022, m.steelDark, [center.x, center.y - 0.02, center.z + depth / 2 - 0.013]));
+    group.add(box(width - 0.22, 0.028, 0.084, m.steelDark, [center.x, 0.18, center.z - 0.02]));
+    // Cajón izquierdo con tirador y separadores marcados.
+    group.add(roundedBox(0.43, 0.2, 0.7, m.steelDark, 0.008, [1.83, 0.64, -1.06]));
+    group.add(box(0.12, 0.012, 0.018, m.steel, [1.83, 0.636, -0.715]));
+    // Rótulo legible del trabajo, no una marca HTML flotante.
+    const sign = labelTexture('BANCO B · ARMADO', ['PIEZAS / REPARACIÓN', 'ANTESTÁTICA · ESD'], {
+      background: '#20272d',
+      ink: '#e7dfcc',
+      accent: '#ff6a2b',
+    });
+    const label = labelPlane(0.5, 0.115, sign);
+    label.position.set(2.42, 0.66, -0.546);
+    group.add(label);
+    // Pequeño estante de herramienta y paños de trabajo en la esquina.
+    group.add(roundedBox(0.19, 0.075, 0.35, m.blackPlastic, 0.009, [3.0, 0.85, -1.15]));
+    const endLabel = labelTexture('B / 02', ['BANCO ESD'], {
+      background: '#1c2329',
+      ink: '#a9c4d8',
+      accent: '#ffb26b',
+    });
+    const corner = labelPlane(0.115, 0.055, endLabel);
+    corner.rotation.x = -Math.PI / 2;
+    corner.position.set(2.975, 0.892, -1.15);
+    group.add(corner);
+    mergeStaticChildren(group);
   }
 
   private buildBench(): void {
@@ -448,6 +517,10 @@ export class Workshop {
     keys.count = index;
     keys.instanceMatrix.needsUpdate = true;
     keyboard.add(keys);
+    const legends = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), new THREE.MeshBasicMaterial({ map: keyboardLegendTexture(), transparent: true, depthWrite: false, toneMapped: false }));
+    legends.rotation.x = -Math.PI / 2;
+    legends.position.y = 0.0244;
+    keyboard.add(legends);
     this.root.add(keyboard);
 
     const mouse = new THREE.Group();
@@ -677,7 +750,7 @@ export class Workshop {
     }
     // Taza de tornillos.
     const cup = new THREE.Group();
-    cup.position.set(-0.47, BENCH_TOP, -1.92);
+    cup.position.set(1.72, BENCH_TOP, -0.58);
     cup.add(cylinder(0.04, 0.034, 0.05, m.cardboard, 24, [0, 0.025, 0]));
     for (let i = 0; i < 10; i += 1) {
       const bolt = screw(m, { radius: 0.0022, length: 0.006 });
@@ -715,13 +788,13 @@ export class Workshop {
     // Tornillos sueltos y caja pequeña con física decorativa.
     for (let i = 0; i < 4; i += 1) {
       const loose = screw(m, { radius: 0.003, length: 0.009 });
-      loose.position.set(0.94 + i * 0.025, BENCH_TOP + 0.0045, -2.55 + (i % 2) * 0.03);
+      loose.position.set(1.86 + i * 0.025, BENCH_TOP + 0.0045, -0.62 + (i % 2) * 0.03);
       loose.rotation.z = Math.PI / 2;
       loose.rotation.y = (i * 1.57) % 6.28;
       this.root.add(loose);
       this.physicsProps.push({ mesh: loose, halfExtents: new THREE.Vector3(0.003, 0.006, 0.003), shape: 'box' });
     }
-    const smallBox = roundedBox(0.1, 0.08, 0.08, m.cardboard, 0.004, [1.38, BENCH_TOP + 0.04, -2.55]);
+    const smallBox = roundedBox(0.1, 0.08, 0.08, m.cardboard, 0.004, [2.75, BENCH_TOP + 0.04, -0.62]);
     smallBox.name = 'physics-box';
     this.root.add(smallBox);
     this.physicsProps.push({ mesh: smallBox, halfExtents: new THREE.Vector3(0.05, 0.04, 0.04), shape: 'box' });

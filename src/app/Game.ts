@@ -28,8 +28,12 @@ import { Physics } from './Physics';
 import { AssemblyGraph } from '../hardware/AssemblyGraph';
 import { DEFAULT_SETTINGS, type GameSettings } from '../save/Settings';
 import { GamepadReader, PAD_BUTTON } from '../player/Gamepad';
+import { getGuidance } from '../ui/Guidance';
+import { buildGamingChair } from '../art/GamingChair';
+import { LAYOUT, SOLID_BENCHES } from '../config/layout';
+import { resolveHorizontal } from '../player/Collision';
 
-type GameMode = 'boot' | 'walk' | 'bench' | 'monitor' | 'clipboard' | 'returning';
+type GameMode = 'boot' | 'walk' | 'bench' | 'monitor' | 'clipboard' | 'chair' | 'returning';
 
 const PART_CATALOG_ID: Record<PartKey, string> = {
   motherboard: 'mb-nord-atx',
@@ -108,7 +112,10 @@ interface DebugApi {
   setQuality(level: 'low' | 'medium' | 'high'): void;
   freezeGovernor(frozen: boolean): void;
   resetMetrics(): void;
+  openApp(name: 'desktop' | 'browser' | 'order' | 'shop' | 'settings'): void;
   openSettings(): void;
+  enterSeat(): void;
+  exitSeat(): void;
   toggleRoomLight(): void;
   setQualityPreset(preset: 'auto' | 'low' | 'medium' | 'high'): void;
   setContrast(contrast: number): void;
@@ -154,7 +161,7 @@ export class Game {
   private graph!: AssemblyGraph;
   private mode: GameMode = 'boot';
   private started = false;
-  private page: MonitorPage = 'order';
+  private page: MonitorPage = 'desktop';
   private hover: HoverResult | null = null;
   private heldPart: PartKey | null = null;
   private heldScrew: string | null = null;
@@ -180,7 +187,7 @@ export class Game {
   private benchClockSum = 0;
   private benchClockSamples = 0;
   private benchStartAt = 14;
-  private lastMessage = 'Abre el pedido en el monitor o en el portapapeles.';
+  private lastMessage = 'Tienes 800 CR de capital. Abre el monitor y usa TIENDA → ATAJO 24-PIN.';
   private shopPage = 0;
   private pendingDeliveries: string[] = [];
   private delivered = false;
@@ -196,6 +203,10 @@ export class Game {
   private touchStart = { x: 0, y: 0, pinch: 0 };
   private settings: GameSettings = { ...DEFAULT_SETTINGS };
   private readonly gamepad = new GamepadReader();
+  private chair!: ReturnType<typeof buildGamingChair>;
+  private readonly chairPosition = new THREE.Vector3(1.85, 0, 1.25);
+  private readonly chairVelocity = new THREE.Vector3();
+  private browserTab: MonitorState['browserTab'] = 'home';
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -220,6 +231,7 @@ export class Game {
     this.interaction = new Interaction(this.camera);
     this.interaction.register(this.workshop.root);
     this.interaction.register(this.buildView.root);
+    this.buildChair();
     this.reticle = new Reticle();
     this.reticle.setHidden(true);
     this.monitor = new MonitorOS(this.rendererManager.renderer);
@@ -275,7 +287,7 @@ export class Game {
     const first = this.pendingDeliveries[0];
     if (first) this.buildView.showDelivery(first);
     this.settings = loaded.settings;
-    this.page = 'order';
+    this.page = 'desktop';
     this.applySettings();
     this.refreshChecklists();
   }
@@ -329,9 +341,12 @@ export class Game {
       setQuality: (level) => this.setQualityPreset(level),
       setQualityPreset: (preset) => this.setQualityPreset(preset),
       openSettings: () => this.openSettings(),
+      openApp: (name) => this.applyMonitorAction(`app:${name}`),
       setContrast: (contrast) => this.setContrast(contrast),
       setScreenBrightness: (value) => this.setScreenBrightness(value),
       toggleRoomLight: () => this.toggleRoomLight(),
+      enterSeat: () => this.enterChair(),
+      exitSeat: () => this.exitChair(),
       freezeGovernor: (frozen) => {
         this.governor.enabled = !frozen;
       },
@@ -370,6 +385,9 @@ export class Game {
       controller: { connected: this.gamepad.connected, id: this.gamepad.controllerId },
       player: { x: this.fps.position.x, z: this.fps.position.z, yaw: this.fps.yaw, pitch: this.fps.pitch },
       benchYaw: this.focus.orbitYawRadians,
+      guidance: this.guidance(),
+      casePosition: this.buildView.caseMesh.root.position.toArray(),
+      chair: { seated: this.mode === 'chair', x: this.chairPosition.x, z: this.chairPosition.z, height: this.camera.position.y },
       gpu: this.gpuRenderer,
       calls: render.calls,
       triangles: render.triangles,
@@ -430,6 +448,7 @@ export class Game {
       this.fps.update(dt);
     } else if (this.mode !== 'boot') {
       this.focus.update(dt);
+      if (this.mode === 'chair') this.rollChair(dt);
     }
 
     if (this.focus.transitioning !== this.wasTransitioning) {
@@ -563,6 +582,10 @@ export class Game {
       this.reticle.hidePrompt();
       return;
     }
+    if (this.mode === 'chair' && !this.focus.transitioning) {
+      this.setPrompt('', 'E LEVANTARTE · WASD RODAR · MIRAR CON EL RATÓN');
+      return;
+    }
     if (this.mode === 'monitor') {
       this.reticle.setHidden(true);
       this.setPrompt('', 'RMB SALIR · RATÓN MOVER · LMB PULSAR');
@@ -682,7 +705,7 @@ export class Game {
   private refreshInteractionStates(): void {
     const walkEnabled = ['enter-bench', 'use-monitor', 'use-clipboard', 'toggle-room-light'];
     if (this.mode !== 'bench') {
-      this.interaction.setAllDisabledExcept(this.mode === 'walk' ? walkEnabled : []);
+      this.interaction.setAllDisabledExcept(this.mode === 'walk' || this.mode === 'chair' ? walkEnabled : []);
       return;
     }
     if (this.focus.transitioning) {
@@ -722,6 +745,10 @@ export class Game {
   }
 
   private handleKey(code: string, down: boolean): void {
+    if (code === 'F1' && down) {
+      this.openHelp();
+      return;
+    }
     if (code === 'F3') {
       if (down) this.perf.toggle();
       return;
@@ -742,7 +769,7 @@ export class Game {
       this.useHovered();
       return;
     }
-    if (this.mode === 'walk') this.fps.handleKey(code, down);
+    if (this.mode === 'walk' || this.mode === 'chair') this.fps.handleKey(code, down);
   }
 
   private onMouseDown(button: number): void {
@@ -752,6 +779,10 @@ export class Game {
     }
     if (button !== 0) return;
     this.lmbDown = true;
+    if (this.mode === 'chair' && !this.focus.transitioning) {
+      this.setPrompt('', 'E LEVANTARTE · WASD RODAR · MIRAR CON EL RATÓN');
+      return;
+    }
     if (this.mode === 'monitor') {
       const action = this.monitor.click();
       if (action) this.applyMonitorAction(action);
@@ -842,12 +873,17 @@ export class Game {
 
   private useHovered(): void {
     if (!this.started) return;
-    if (this.mode === 'walk') {
+    if (this.mode === 'chair' && !this.hover) {
+      this.exitChair();
+      return;
+    }
+    if (this.mode === 'walk' || this.mode === 'chair') {
       const id = this.hover?.id;
       if (id === 'enter-bench') this.enterWorkbench();
       else if (id === 'use-monitor') this.enterMonitor();
       else if (id === 'use-clipboard') this.enterClipboard();
       else if (id === 'toggle-room-light') this.toggleRoomLight();
+      else if (id === 'use-chair') this.enterChair();
       return;
     }
     if (this.mode !== 'bench' || this.focus.transitioning) return;
@@ -1007,7 +1043,7 @@ export class Game {
     this.gpuRpm = 0;
     if (reason === 'user') {
       this.lastEvaluation = null;
-      this.page = 'order';
+      this.page = 'desktop';
       this.thermalFault = false;
     } else {
       this.page = 'fault';
@@ -1101,7 +1137,23 @@ export class Game {
 
   private applyMonitorAction(action: string): void {
     this.audio.click();
-    if (action === 'page:order') this.page = 'order';
+    if (action === 'app:desktop') this.page = 'desktop';
+    else if (action === 'app:order') this.page = 'order';
+    else if (action === 'app:shop') this.page = 'shop';
+    else if (action === 'app:system') this.page = this.osBooted ? 'os' : this.diagnostics.phase === 'off' ? 'desktop' : 'bios';
+    else if (action === 'app:settings') this.page = 'settings';
+    else if (action === 'app:browser') {
+      this.page = 'browser';
+      this.browserTab = 'home';
+    } else if (action === 'app:start') this.monitor.toggleStartMenu();
+    else if (action.startsWith('browser:')) {
+      const tab = action.slice('browser:'.length);
+      this.page = 'browser';
+      this.browserTab = tab === 'guide' ? 'guide' : tab === 'parts' ? 'parts' : tab === 'post' ? 'post' : 'home';
+      this.monitor.toggleStartMenu();
+    }
+    else if (action.startsWith('app:')) this.monitor.closeStartMenu();
+    else if (action === 'page:order') this.page = 'order';
     else if (action === 'page:shop') this.page = 'shop';
     else if (action === 'page:system') this.page = this.osBooted ? 'os' : this.diagnostics.phase === 'off' ? 'order' : 'bios';
     else if (action === 'page:settings') this.page = 'settings';
@@ -1278,7 +1330,7 @@ export class Game {
 
     const sensitivity = frame.axes.rightX * 760 * dt * this.settings.sensitivity;
     const vertical = frame.axes.rightY * 760 * dt * (this.settings.invertY ? -1 : 1) * this.settings.sensitivity;
-    if (this.mode === 'walk') this.fps.look(sensitivity, vertical);
+    if (this.mode === 'walk' || this.mode === 'chair') this.fps.look(sensitivity, vertical);
     else if (this.mode === 'bench') {
       this.focus.look(sensitivity, vertical);
       this.focus.zoom((frame.axes.l2 - frame.axes.r2) * 135 * dt);
@@ -1309,9 +1361,17 @@ export class Game {
   }
 
   private cycleMonitorPages(direction: number): void {
-    const pages: readonly MonitorPage[] = ['order', 'shop', 'os', 'settings'];
+    const pages: readonly MonitorPage[] = ['desktop', 'order', 'shop', 'browser', 'os', 'settings'];
     const index = pages.indexOf(this.page);
     this.page = pages[(index + direction + pages.length) % pages.length] ?? 'order';
+    this.monitor.invalidate();
+  }
+
+  private openHelp(): void {
+    if (this.mode === 'walk' || this.mode === 'bench') this.enterMonitor();
+    this.page = 'order';
+    this.monitor.setFocused(true);
+    this.lastMessage = `Siguiente paso: ${this.guidance().text}`;
     this.monitor.invalidate();
   }
 
@@ -1320,6 +1380,22 @@ export class Game {
     this.monitor.setFocused(true);
     this.page = 'settings';
     this.monitor.invalidate();
+  }
+
+
+  private guidance(): ReturnType<typeof getGuidance> {
+    return getGuidance({
+      build: this.save.build,
+      inventory: this.save.inventory,
+      pendingDeliveries: this.pendingDeliveries,
+      panelOpen: this.buildView.isPanelOpen,
+      powered: this.powered,
+      osBooted: this.osBooted,
+      benchScore: this.benchScore,
+      benchMaxTemp: this.benchMaxTemp,
+      benchOrderMet: this.orderMet(),
+      delivered: this.delivered,
+    });
   }
 
   private refreshChecklists(): void {
@@ -1373,6 +1449,9 @@ export class Game {
       roomLight: this.settings.roomLight,
       controllerConnected: this.gamepad.connected,
       controllerId: this.gamepad.controllerId,
+      guide: this.guidance().text,
+      guideId: this.guidance().id,
+      browserTab: this.browserTab,
     };
     this.monitor.update(1 / 60, state);
     this.clipboard.update({
@@ -1393,8 +1472,79 @@ export class Game {
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
   }
 
+
+  private buildChair(): void {
+    this.chair = buildGamingChair(this.materials);
+    this.chair.group.position.copy(this.chairPosition);
+    this.chair.group.rotation.y = -0.22;
+    this.scene.add(this.chair.group);
+    const hitbox = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 0.85), new THREE.MeshBasicMaterial({ visible: false }));
+    hitbox.userData['interaction'] = 'use-chair';
+    hitbox.userData['hitbox'] = true;
+    hitbox.position.y = 0.67;
+    this.chair.group.add(hitbox);
+    this.interaction.register(this.chair.group);
+  }
+
+  private rollChair(dt: number): void {
+    const input = this.fps.movementInput();
+    const desiredX = input.strafe;
+    const desiredZ = -input.forward;
+    const forwardX = -Math.sin(this.fps.yaw);
+    const forwardZ = -Math.cos(this.fps.yaw);
+    const rightX = Math.cos(this.fps.yaw);
+    const rightZ = -Math.sin(this.fps.yaw);
+    const desired = new THREE.Vector3();
+    desired.set(
+      (forwardX * desiredZ + rightX * desiredX) * 1.32,
+      0,
+      (forwardZ * desiredZ + rightZ * desiredX) * 1.32,
+    );
+    this.chairVelocity.lerp(desired, 1 - Math.exp(-5 * dt));
+    if (this.chairVelocity.lengthSq() < 0.0005) this.chairVelocity.set(0, 0, 0);
+    const distance = this.chairVelocity.length() * dt;
+    const next = {
+      x: this.chairPosition.x + this.chairVelocity.x * dt,
+      z: this.chairPosition.z + this.chairVelocity.z * dt,
+    };
+    const safe = resolveHorizontal(next, this.chairPosition, 0.42, SOLID_BENCHES, LAYOUT.player.bounds);
+    this.chairPosition.set(safe.x, 0, safe.z);
+    this.chair.group.position.copy(this.chairPosition);
+    this.chair.group.rotation.y = -0.22;
+    if (distance > 0.0001) {
+      for (const wheel of this.chair.wheels) wheel.rotateY(distance * 6);
+    }
+    this.focus.setChairPose(this.chairPosition, this.fps.yaw, this.fps.pitch);
+  }
+
+  private enterChair(): void {
+    if (this.mode !== 'walk') return;
+    this.mode = 'chair';
+    this.fps.enabled = true;
+    this.focus.setChairPose(this.chairPosition, this.fps.yaw, this.fps.pitch);
+    this.focus.enter('chair');
+    this.refreshInteractionStates();
+  }
+
+  private exitChair(): void {
+    if (this.mode !== 'chair') return;
+    this.fps.position.set(this.chairPosition.x, LAYOUT.player.eyeHeight, this.chairPosition.z);
+    this.mode = 'returning';
+    this.focus.returnToWalk(this.fps.eyePosition, this.optionalReducedQuat());
+    this.interaction.setAllDisabledExcept([]);
+  }
+
+
+  private standFromChairImmediately(): void {
+    this.fps.position.set(this.chairPosition.x, LAYOUT.player.eyeHeight, this.chairPosition.z);
+    this.fps.apply();
+    this.mode = 'walk';
+  }
+
   private enterWorkbench(): void {
-    if (!this.started || this.mode !== 'walk') return;
+    if (!this.started) return;
+    if (this.mode === 'chair') this.standFromChairImmediately();
+    if (this.mode !== 'walk') return;
     this.fps.enabled = false;
     this.mode = 'bench';
     this.focus.enter('bench');
@@ -1404,6 +1554,7 @@ export class Game {
   }
 
   private enterMonitor(): void {
+    if (this.mode === 'chair') this.standFromChairImmediately();
     if (!this.started || (this.mode !== 'walk' && this.mode !== 'bench')) return;
     this.fps.enabled = false;
     this.buildView.setWorkbenchActive(false);
@@ -1416,6 +1567,7 @@ export class Game {
   }
 
   private enterClipboard(): void {
+    if (this.mode === 'chair') this.standFromChairImmediately();
     if (!this.started || this.mode !== 'walk') return;
     this.fps.enabled = false;
     this.mode = 'clipboard';
@@ -1427,6 +1579,10 @@ export class Game {
   private exitFocus(): void {
     if (!this.started) return;
     if (this.mode === 'walk' || this.mode === 'boot' || this.mode === 'returning') return;
+    if (this.mode === 'chair') {
+      this.exitChair();
+      return;
+    }
     if (this.heldPart) this.stowHeld();
     if (this.buildView.hasPaste) this.buildView.stowPasteIfUnused();
     this.lmbDown = false;
@@ -1511,7 +1667,7 @@ export class Game {
       const dy = event.movementY;
       const lookY = this.settings.invertY ? -dy : dy;
       const sensitivity = this.settings.sensitivity;
-      if (this.mode === 'walk') this.fps.look(dx * sensitivity, lookY * sensitivity);
+      if (this.mode === 'walk' || this.mode === 'chair') this.fps.look(dx * sensitivity, lookY * sensitivity);
       else if (this.mode === 'bench') this.focus.look(dx * sensitivity, lookY * sensitivity);
       else if (this.mode === 'monitor') this.monitor.moveCursor(dx, dy);
     });
@@ -1599,7 +1755,7 @@ export class Game {
     }
     document.getElementById('boot')?.classList.add('is-hidden');
     this.reticle.setHidden(false);
-    this.lastMessage = this.delivered ? 'El pedido está entregado. Puedes seguir mirando el taller.' : 'El monitor y el portapapeles cuentan la orden. La caja está sobre la mesa.';
+    this.lastMessage = this.delivered ? 'Orden entregada y cobrada. Puedes seguir aprendiendo en el taller.' : 'Capital inicial: 800 CR. Abre TIENDA en el monitor y usa ATAJO 24-PIN para empezar. F1 te guía.';
     this.refreshInteractionStates();
     if (pointer && navigator.maxTouchPoints > 0) this.enterWorkbench();
   }

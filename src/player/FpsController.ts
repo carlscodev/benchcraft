@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { LAYOUT } from '../config/layout';
+import { LAYOUT, SOLID_BENCHES } from '../config/layout';
+import { resolveHorizontal } from './Collision';
 
 const KEY_MAP: Record<string, string> = {
   KeyW: 'forward',
@@ -14,7 +15,7 @@ const KEY_MAP: Record<string, string> = {
 
 export class FpsController {
   readonly position = LAYOUT.player.spawn.clone();
-  yaw = 0;
+  yaw = -0.22;
   pitch = -0.04;
   enabled = true;
   private velocity = new THREE.Vector3();
@@ -32,6 +33,13 @@ export class FpsController {
     this.camera = camera;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.apply();
+  }
+
+  movementInput(): { strafe: number; forward: number } {
+    return {
+      strafe: Math.max(-1, Math.min(1, (this.keys.has('right') ? 1 : 0) - (this.keys.has('left') ? 1 : 0) + this.padStrafe)),
+      forward: Math.max(-1, Math.min(1, (this.keys.has('forward') ? 1 : 0) - (this.keys.has('back') ? 1 : 0) + this.padForward)),
+    };
   }
 
   setGamepadAxes(strafe: number, forward: number): void {
@@ -74,21 +82,15 @@ export class FpsController {
 
     const nextX = this.position.x + this.velocity.x * dt;
     const nextZ = this.position.z + this.velocity.z * dt;
-    const bounds = LAYOUT.player.bounds;
-    const radius = LAYOUT.player.radius;
-    let resolvedX = Math.max(bounds.minX, Math.min(bounds.maxX, nextX));
-    let resolvedZ = Math.max(-2.35, Math.min(bounds.maxZ, nextZ));
-    // El banco es sólido: no se atraviesa desde el frente.
-    const benchHalf = LAYOUT.bench.width / 2;
-    if (
-      resolvedZ < LAYOUT.bench.frontZ + radius &&
-      resolvedZ > LAYOUT.bench.frontZ - 0.5 &&
-      Math.abs(resolvedX - LAYOUT.bench.center.x) < benchHalf + radius
-    ) {
-      resolvedZ = LAYOUT.bench.frontZ + radius;
-    }
-    // No atravesar la estantería lateral.
-    if (resolvedX < -2.7 && resolvedZ < -2.1) resolvedX = -2.7;
+    const resolved = resolveHorizontal(
+      { x: nextX, z: nextZ },
+      this.position,
+      LAYOUT.player.radius,
+      SOLID_BENCHES,
+      LAYOUT.player.bounds,
+    );
+    const resolvedX = resolved.x;
+    const resolvedZ = resolved.z;
     this.position.x = resolvedX;
     this.position.z = resolvedZ;
     this.position.y = LAYOUT.player.eyeHeight;
@@ -119,7 +121,7 @@ export class FpsController {
 
   reset(): void {
     this.position.copy(LAYOUT.player.spawn);
-    this.yaw = 0;
+    this.yaw = -0.22;
     this.pitch = -0.04;
     this.velocity.set(0, 0, 0);
     this.apply();

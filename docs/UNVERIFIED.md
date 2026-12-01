@@ -70,3 +70,16 @@ comandos y capturas son reproducibles.
   No se garantiza URL/estabilidad de latencia ni hosting permanente.
 - En móvil la visualización es dependiente de WebGL 2, pero no hay controles
   táctiles ni promesa de juego interactivo sin teclado y ratón.
+
+## Archivo del workspace (estado al detener el desarrollo)
+
+- `npm run typecheck` y `npm run lint`: ambos salen limpios con la versión que va a
+  ser archivada.
+- El navegador muestra una bancada secundaria y las aplicaciones desktop/navegador
+  del monitor. La fuente de pedidos inicial pasa a 800 CR y el tutorial devuelve
+  el próximo paso correcto en los seis unit tests de guidance.
+- `tests/e2e/onboarding.spec.ts` tiene una parte roja: la comprobación de que la
+  silla varía su posición al mantener W no supera su `waitForFunction` de 30 s.
+  No se incorpora esta prueba como verde ni como montaje terminado.
+- Guardar a GitHub y borrar la copia local fue pedido explícito del usuario. No
+  se borran otros proyectos de `/root` ni se borra el repositorio remoto.

@@ -76,7 +76,7 @@ export function defaultSave(now = Date.now()): PersistedSave {
   return {
     version: SAVE_VERSION,
     savedAt: now,
-    wallet: 120,
+    wallet: 800,
     reputation: 3.2,
     orderId: 'A-114',
     build,

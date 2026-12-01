@@ -20,7 +20,7 @@ export const LAYOUT = {
     topY: 0.81,
   },
   case: {
-    position: new Vector3(0.55, 1.038, -2.36),
+    position: new Vector3(2.65, 1.038, -1.11),
     scale: 1,
   },
   monitor: {
@@ -35,21 +35,21 @@ export const LAYOUT = {
     height: 0.32,
   },
   tray: {
-    position: new Vector3(-0.05, 0.814, -2.3),
+    position: new Vector3(2.0, 0.814, -1.05),
     width: 0.92,
     height: 0.66,
   },
   player: {
-    spawn: new Vector3(0, 1.62, 1.35),
+    spawn: new Vector3(1.55, 1.62, 1.5),
     eyeHeight: 1.62,
     radius: 0.26,
     bounds: { minX: -2.85, maxX: 2.85, minZ: -1.66, maxZ: 2.65 },
   },
   lamp: {
-    base: new Vector3(1.25, 0.83, -2.52),
-    joint: new Vector3(1.06, 1.32, -2.38),
-    head: new Vector3(0.72, 1.5, -2.22),
-    target: new Vector3(0.52, 0.98, -2.36),
+    base: new Vector3(3.0, 0.83, -1.45),
+    joint: new Vector3(2.78, 1.32, -1.3),
+    head: new Vector3(2.32, 1.5, -0.97),
+    target: new Vector3(2.63, 0.98, -1.11),
   },
   window: {
     center: new Vector3(-3.185, 1.76, 0.45),
@@ -57,20 +57,31 @@ export const LAYOUT = {
     height: 1.25,
   },
   parts: {
-    motherboard: new Vector3(-0.27, 0.82, -2.36),
-    gpu: new Vector3(0.17, 0.828, -2.37),
-    cooler: new Vector3(-0.29, 0.825, -2.08),
-    psu: new Vector3(0.17, 0.858, -2.06),
-    ram0: new Vector3(-0.42, 0.823, -2.06),
-    ram1: new Vector3(-0.33, 0.823, -2.06),
-    cpu: new Vector3(-0.08, 0.822, -2.055),
-    m2: new Vector3(0.02, 0.822, -2.045),
-    atx24: new Vector3(0.31, 0.824, -2.02),
-    eps8: new Vector3(0.35, 0.824, -2.13),
-    pcie8: new Vector3(0.24, 0.824, -2.19),
-    paste: new Vector3(0.02, 0.824, -2.17),
-    screwdriver: new Vector3(0.02, 0.798, -1.93),
+    motherboard: new Vector3(1.78, 0.82, -1.11),
+    gpu: new Vector3(2.22, 0.828, -1.12),
+    cooler: new Vector3(1.76, 0.825, -0.83),
+    psu: new Vector3(2.22, 0.858, -0.81),
+    ram0: new Vector3(1.63, 0.823, -0.81),
+    ram1: new Vector3(1.72, 0.823, -0.81),
+    cpu: new Vector3(1.97, 0.822, -0.805),
+    m2: new Vector3(2.07, 0.822, -0.795),
+    atx24: new Vector3(2.36, 0.824, -0.77),
+    eps8: new Vector3(2.4, 0.824, -0.88),
+    pcie8: new Vector3(2.29, 0.824, -0.94),
+    paste: new Vector3(2.07, 0.824, -0.92),
+    screwdriver: new Vector3(2.07, 0.798, -0.68),
   },
 } as const;
 
 export const BENCH_TOP = LAYOUT.bench.center.y + LAYOUT.bench.height / 2;
+
+export const ASSEMBLY_BENCH = {
+  center: new Vector3(2.35, 0.78, -1.05),
+  width: 1.5,
+  depth: 1.0,
+};
+
+export const SOLID_BENCHES = [
+  { minX: -1.5, maxX: 1.5, minZ: -2.85, maxZ: -1.85 },
+  { minX: 1.55, maxX: 3.05, minZ: -1.55, maxZ: -0.5 },
+] as const;

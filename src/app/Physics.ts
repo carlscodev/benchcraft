@@ -42,6 +42,10 @@ export class Physics {
         RAPIER.RigidBodyDesc.fixed().setTranslation(0, BENCH_TOP - 0.04, -2.3),
       );
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(1.5, 0.04, 0.45), ground);
+      const secondBench = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.fixed().setTranslation(2.35, BENCH_TOP - 0.04, -1.05),
+      );
+      this.world.createCollider(RAPIER.ColliderDesc.cuboid(0.75, 0.04, 0.5), secondBench);
       const floor = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.05, 0));
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(3.2, 0.05, 2.9), floor);
       for (const prop of props) {
@@ -109,6 +113,7 @@ export class Physics {
       steps += 1;
     }
     for (const link of this.links) {
+      if (link.body.isSleeping()) continue;
       const translation = link.body.translation();
       const rotation = link.body.rotation();
       link.mesh.position.set(translation.x, translation.y, translation.z);

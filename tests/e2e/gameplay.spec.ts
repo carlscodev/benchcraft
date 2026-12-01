@@ -104,7 +104,7 @@ test('compra la pieza faltante, entrega, POST, benchmark y cobro', async ({ page
   await page.waitForTimeout(900);
   await invoke(page, 'buyMissingCable');
   let state = await page.evaluate(() => (window as unknown as { __benchcraft: DebugApi }).__benchcraft.state());
-  expect(state.wallet).toBe(102);
+  expect(state.wallet).toBe(782);
   expect(state.pending).toEqual(['cable-atx24']);
   await invoke(page, 'openDelivery');
   state = await page.evaluate(() => (window as unknown as { __benchcraft: DebugApi }).__benchcraft.state());
@@ -136,7 +136,7 @@ test('compra la pieza faltante, entrega, POST, benchmark y cobro', async ({ page
   await page.waitForTimeout(1000);
   state = await page.evaluate(() => (window as unknown as { __benchcraft: DebugApi }).__benchcraft.state());
   expect(state.delivered).toBe(true);
-  expect(state.wallet).toBe(562);
+  expect(state.wallet).toBe(1242);
   expect(state.reputation).toBeCloseTo(3.6, 2);
   expect(errors).toEqual([]);
 
@@ -146,7 +146,7 @@ test('compra la pieza faltante, entrega, POST, benchmark y cobro', async ({ page
   });
   const persisted = await page.evaluate(() => (window as unknown as { __benchcraft: DebugApi }).__benchcraft.state());
   expect(persisted.delivered).toBe(true);
-  expect(persisted.wallet).toBe(562);
+  expect(persisted.wallet).toBe(1242);
   expect(persisted.benchScore).toBeGreaterThanOrEqual(4200);
   expect(persisted.build.panelScrews).toBe(2);
 });

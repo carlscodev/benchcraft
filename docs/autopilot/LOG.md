@@ -136,3 +136,9 @@ Preview público nuevo `/assets/index-B36kWrVv.js`: settings real en
 Estado actualizado a done en docs/autopilot/STATE.md. La extensión no avanza a
 Fase 2. Queda pendiente validar un mando físico y una GPU real, algo que un
 entorno sin GPU dedicada no puede certificar.
+
+## Archivo por petición del usuario
+El usuario pidió dejar el proyecto tal como está y subirlo a GitHub antes del
+borrado local. Se evita seguir ajustando la silla u otras features. Se documentó
+explícitamente el último test rojo (roll de la silla) y se sube la versión tal
+cual con rama phase-1 y todos los assets. No se le ha añadido false marker de approval.
